@@ -85,6 +85,7 @@ void init_values() {
     config_init_int(&cfg, CONFIG_CUSTOMIZATION_PATH "trail", 0);
 #ifdef __PSP__
     config_init_int(&cfg, CONFIG_CUSTOMIZATION_PATH "robot", 1);
+    config_init_int(&cfg, CONFIG_CUSTOMIZATION_PATH "spider", 1);
 #endif
     config_init_int(&cfg, CONFIG_CUSTOMIZATION_PATH "p1",   DEFAULT_P1);
     config_init_int(&cfg, CONFIG_CUSTOMIZATION_PATH "p2",   DEFAULT_P2);
@@ -151,6 +152,8 @@ void cfg_init() {
 #ifdef __PSP__
     selected_robot = config_get_int(&cfg, CONFIG_CUSTOMIZATION_PATH "robot", 1);
     if (selected_robot < 1 || selected_robot > ROBOT_COUNT) selected_robot = 1;
+    selected_spider = config_get_int(&cfg, CONFIG_CUSTOMIZATION_PATH "spider", 1);
+    if (selected_spider < 1 || selected_spider > SPIDER_COUNT) selected_spider = 1;
 #endif
     selected_p1  = config_get_int(&cfg, CONFIG_CUSTOMIZATION_PATH "p1",   DEFAULT_P1);
     selected_p2   = config_get_int(&cfg, CONFIG_CUSTOMIZATION_PATH "p2",   DEFAULT_P2);
@@ -188,6 +191,7 @@ void cfg_save() {
     config_set_int(&cfg, CONFIG_CUSTOMIZATION_PATH "trail", selected_trail);
 #ifdef __PSP__
     config_set_int(&cfg, CONFIG_CUSTOMIZATION_PATH "robot", selected_robot);
+    config_set_int(&cfg, CONFIG_CUSTOMIZATION_PATH "spider", selected_spider);
 #endif
     config_set_int(&cfg, CONFIG_CUSTOMIZATION_PATH "p1",   selected_p1  );
     config_set_int(&cfg, CONFIG_CUSTOMIZATION_PATH "p2",   selected_p2  );

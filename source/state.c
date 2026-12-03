@@ -42,7 +42,11 @@ void run_camera() {
     float playable_height = state.ceiling_y - state.ground_y;
     float calc_height = 0;
 
-    if (player->gamemode != GAMEMODE_PLAYER || state.dual) {
+    if (player->gamemode != GAMEMODE_PLAYER || state.dual
+#ifdef __PSP__
+        || player->spider
+#endif
+    ) {
         calc_height = (SCREEN_HEIGHT_AREA - playable_height) / 2;
     }
     state.ground_y_gfx = ease_out(state.ground_y_gfx, calc_height, 0.02f);
@@ -76,6 +80,8 @@ void run_camera() {
         state.camera_x = easeValue(EASE_IN_OUT, final_camera_x_wall - CAMERA_X_WALL_OFFSET, final_camera_x_wall, state.camera_wall_timer, CAMERA_WALL_ANIM_DURATION, 2.0f);
         state.camera_y = easeValue(EASE_IN_OUT, state.camera_wall_initial_y, final_camera_y_wall, state.camera_wall_timer, CAMERA_WALL_ANIM_DURATION, 2.0f);
         state.camera_wall_timer += STEPS_DT;
+        state.shake_cam_x = state.camera_x;
+        state.shake_cam_y = state.camera_y;
         if (state.completion_shake) {
             state.camera_x = final_camera_x_wall + 3.f * random_float(-1, 1);
             state.camera_y = final_camera_y_wall + 3.f * random_float(-1, 1);
@@ -85,7 +91,11 @@ void run_camera() {
 
         float target_y = cam_y;
 
-        if (player->gamemode == GAMEMODE_PLAYER && !state.dual) {
+        if (player->gamemode == GAMEMODE_PLAYER && !state.dual
+#ifdef __PSP__
+            && !player->spider
+#endif
+        ) {
             float player_y = player->y;
 
             float upside_down_offset = (player->upside_down ? -30.f : 0);
@@ -135,6 +145,17 @@ void run_camera() {
 
 void set_hitbox_size(Player *player, int gamemode) {
     float scale = (player->mini) ? 0.6f : 1.f;
+#ifdef __PSP__
+    // the 2.1 spider is a 27-unit hitbox (its own gamemode in gd3ds-2.1), not
+    // the cube's 30: it is the cube here, so this is keyed off player->spider
+    if (player->spider && gamemode == GAMEMODE_PLAYER) {
+        player->height = 27 * scale;
+        player->width = 27 * scale;
+        player->internal_hitbox.width = 9;
+        player->internal_hitbox.height = 9;
+        return;
+    }
+#endif
     if (gamemode != GAMEMODE_DART) {
         player->height = 30 * scale;
         player->width = 30 * scale;
@@ -158,7 +179,13 @@ void set_intended_ceiling() {
 void set_gamemode(Player *player, int gamemode) {
     player->gamemode = gamemode;
 #ifdef __PSP__
-    player->robot = false; // the robot portal sets it again after this
+    player->robot = false; // the robot/spider portal sets it again after this
+    player->spider = false;
+    player->robot_fire_visible = false;
+    player->robot_fire_out = false;
+    player->robot_fire_timer = 0.f;
+    player->robot_fire_scale = 0.f;
+    player->robot_fire_exit_scale = 0.f;
 #endif
     set_hitbox_size(player, gamemode);
 }
@@ -192,6 +219,23 @@ void init_player(Player *player) {
     set_gamemode(player, level_info.initial_gamemode);
 #ifdef __PSP__
     player->robot = level_info.initial_robot;
+    player->spider = level_info.initial_spider;
+    player->spider_anim = 0;
+    player->spider_anim_t = 0;
+    player->spider_scale_active = false;
+    player->spider_scale_timer = 0;
+    player->flash_active = false;
+    player->flash_timer = 0;
+    player->flash_duration = 0;
+    player->flash_delay = 0;
+    player->dashing = false;
+    player->dash_angle = 0;
+    player->dash_slope = 0;
+    player->dash_fire_timer = 0;
+    player->last_orb_pressed = -1;
+    player->allow_dart_slide = false;
+    player->allow_head_hit = false;
+    player->holding_jump_cancelled = false;
 #endif
     set_mini(player, level_info.initial_mini);
 
@@ -273,6 +317,8 @@ void init_state() {
     for (int i = 0; i < CHEAT_COUNT; i++) {
         cheats_used[i] = false;
     }
+
+    init_shake();
 }
 
 void init_level_bounds() {
@@ -306,7 +352,11 @@ void init_level_bounds() {
     float playable_height = state.ceiling_y - state.ground_y;
     float calc_height = 0;
 
-    if (state.player.gamemode != GAMEMODE_PLAYER || state.dual) {
+    if (state.player.gamemode != GAMEMODE_PLAYER || state.dual
+#ifdef __PSP__
+        || state.player.spider
+#endif
+    ) {
         calc_height = (SCREEN_HEIGHT_AREA - playable_height) / 2;
     }
     
@@ -642,4 +692,29 @@ bool is_coin_collected(int obj) {
 void kill_player(DeathReason reason) {
     state.dead = true;
     state.death_reason = reason;
+}
+void init_shake() {
+    state.shake_active = false;
+    state.shake_timer = 0.f;
+    state.shake_strength = 0.f;
+    state.shake_cam_x = 0.f;
+    state.shake_cam_y = 0.f;
+}
+
+void start_shake(float duration, float strength) {
+    state.shake_timer = duration;
+    state.shake_strength = strength;
+    state.shake_active = true;
+}
+
+void handle_shake(float delta) {
+    if (!state.shake_active) return;
+    state.camera_x = state.shake_cam_x + state.shake_strength * random_float(-1.f, 1.f);
+    state.camera_y = state.shake_cam_y + state.shake_strength * random_float(-1.f, 1.f);
+    state.shake_timer -= delta;
+    if (state.shake_timer < 0.f) {
+        state.shake_active = false;
+        state.camera_x = state.shake_cam_x;
+        state.camera_y = state.shake_cam_y;
+    }
 }

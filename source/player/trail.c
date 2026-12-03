@@ -274,16 +274,18 @@ void MotionTrail_Update(MotionTrail* trail, float delta) {
 
     trail->nuPoints -= mov;
 
-    // Append new points, subdividing the frame's segment: at 30 fps (or 3x)
-    // a frame covers twice (or three times) the ground, and one point per
-    // frame left the trail's end behind the ship. A point every ~6 units
-    // keeps 60 fps' density at 1x
+    // Append new points. gd3ds-2.1 adds one point per frame (it always runs at
+    // 60 fps); here a frame at 30 fps - or the x2/x3 speeds - covers two or
+    // three times the ground, so the segment to this frame's position is
+    // subdivided (a point every ~6 units) or the trail's end falls behind the
+    // ship. The a1/a2 distance checks are 2.1's.
     bool append = true;
     if (trail->nuPoints >= trail->maxPoints) {
         append = false;
     } else if (trail->nuPoints > 0) {
         bool a1 = square_dist_vec(&trail->pointVertexes[trail->nuPoints - 1], &trail->positionR) < trail->minSeg;
-        if (a1) append = false;
+        bool a2 = (trail->nuPoints == 1) ? false : square_dist_vec(&trail->pointVertexes[trail->nuPoints - 2], &trail->positionR) < (trail->minSeg * 2.0f);
+        if (a1 || a2) append = false;
     }
 
     if (append && trail->appendNewPoints) {
@@ -315,9 +317,12 @@ void MotionTrail_Update(MotionTrail* trail, float delta) {
         if (trail->nuPoints > 1) {
             ccVertexLineToPolygon(trail->pointVertexes, trail->stroke, trail->vertices, 0, trail->nuPoints);
         }
+    }
 
-    } else if (trail->nuPoints > 1) {
-        ccVertexLineToPolygon(trail->pointVertexes, trail->stroke, trail->vertices, 0, trail->nuPoints);
+    if (!append || !trail->appendNewPoints) {
+        if (trail->nuPoints > 1) {
+            ccVertexLineToPolygon(trail->pointVertexes, trail->stroke, trail->vertices, 0, trail->nuPoints);
+        }
     }
 
     // Update tex coords
@@ -368,6 +373,12 @@ void MotionTrail_UpdateWaveTrail(MotionTrail* trail, float delta) {
     if (!trail->waveTrail) return;
     if (!trail->startingPositionInitialized) return;
 
+    if (state.mirroring) {
+        MotionTrail_StopStroke(trail);
+    } else {
+        MotionTrail_ResumeStroke(trail);
+    }
+
     unsigned int mov = 0;
     unsigned int startIdx = 0;
     trail->offscreenCount = 0;
@@ -417,6 +428,7 @@ void MotionTrail_UpdateWaveTrail(MotionTrail* trail, float delta) {
 void MotionTrail_AddWavePoint(MotionTrail* trail) {
     if (!trail->waveTrail) return;
     if (trail->actualNuPoints >= trail->maxPoints) return;
+    if (!trail->appendNewPoints) return;
 
     unsigned int idx = trail->nuPoints;
 

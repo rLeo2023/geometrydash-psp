@@ -9,6 +9,10 @@ enum JumpType {
     JUMP_BLUE_ORB,
     JUMP_PINK_PAD,
     JUMP_PINK_ORB,
+#ifdef __PSP__
+    JUMP_RED_ORB, // GD 2.1
+    JUMP_RED_PAD,
+#endif
     JUMP_TYPES_COUNT
 };
 
@@ -42,11 +46,32 @@ extern int number_of_collisions_checks;
 #define YELLOW_PAD 35
 #define PINK_PAD 140
 #define BLUE_PAD 67
+#ifdef __PSP__
+#define RED_PAD 1332 // GD 2.1
+#endif
 
 #define YELLOW_ORB 36
 #define PINK_ORB 141
 #define BLUE_ORB 84
 #define GREEN_ORB 1022 // GD 2.0: flips gravity and jumps
+#ifdef __PSP__
+// GD 2.1's orbs
+#define BLACK_ORB 1330
+#define RED_ORB 1333
+#define TOGGLE_ORB 1594
+#define DASH_ORB 1704
+#define GRAVITY_DASH_ORB 1751
+// GD 2.1's invisible modifier blocks
+#define S_MODIFIERBLOCK 1829 // stops a dash
+#define D_MODIFIERBLOCK 1755 // lets the wave rest on blocks
+#define J_MODIFIERBLOCK 1813 // cancels a held orb jump
+#define H_MODIFIERBLOCK 1859 // lets the cube hit its head
+// GD 2.1's collectables
+#define SMALL_COIN 1614
+#define HEART_COLLECTABLE 1587
+#define POTION_COLLECTABLE 1589
+#define SKULL_COLLECTABLE 1598
+#endif
 
 #define CUBE_PORTAL 12
 #define SHIP_PORTAL 13
@@ -56,6 +81,9 @@ extern int number_of_collisions_checks;
 #define ROBOT_PORTAL 745
 #define BLUE_TP_PORTAL 747   // GD 2.0 teleport: in...
 #define ORANGE_TP_PORTAL 749 // ... and out (made at load, 54 above the in one)
+#ifdef __PSP__
+#define SPIDER_PORTAL 1331
+#endif
 #ifdef __PSP__
 // player.c, after a step's collisions: the teleport touched in them, if any
 void apply_pending_teleport(Player *player);

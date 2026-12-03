@@ -660,6 +660,12 @@ void game_loop() {
 
     bool being_faded = true;
 
+#ifdef __PSP__
+    // a short wait after the fade before the level moves (gd3ds-2.1: 1s), so the
+    // player isn't thrown in the instant the screen appears
+    float level_start_delay = 1.f;
+#endif
+
     first_load_init_variables();
 
     init_op_system();
@@ -830,6 +836,12 @@ void game_loop() {
                     if (!being_faded) fixed_dt = false;
                 }
                 accumulator += physics_delta;
+#ifdef __PSP__
+                if (level_start_delay > 0.f) {
+                    level_start_delay -= delta;
+                    accumulator = 0.f;
+                }
+#endif
 
                 // in case of merge conflicts: this needs to stay after the accumulator deposit above.
                 // planned is how many substeps this frame is about to run, so if we calculate it
@@ -1084,6 +1096,16 @@ void game_loop() {
         u32 perf_t0 = sceKernelGetSystemTimeLow(), perf_t1 = 0, perf_t2 = 0;
 #endif
 
+        // Update normal trails just before render so the trail head follows the
+        // ship at the same position the player is drawn at. (Updating after FrameEnd
+        // made it one rendered frame behind - very visible at 30 fps / x3.)
+        if (!game_paused && !settingsState.lowDetailMode) {
+            MotionTrail_Update(&trail_p1, delta);
+            update_p1_trail(&state.player, 0);
+            MotionTrail_Update(&trail_p2, delta);
+            update_p1_trail(&state.player2, 1);
+        }
+
         // Render the scene
         do {
 
@@ -1326,13 +1348,7 @@ void game_loop() {
 #ifdef __PSP__
             psp_wave_update_us = (u32)((svcGetSystemTick() - start_wave) / CPU_TICKS_PER_MSEC * 1000);
 #endif
-            if (!settingsState.lowDetailMode) {
-                MotionTrail_Update(&trail_p1, delta);
-                update_p1_trail(&state.player, 0);
-
-                MotionTrail_Update(&trail_p2, delta);
-                update_p1_trail(&state.player2, 1);
-            }
+            // normal trails updated just before render (see above FrameBegin)
             // If not dual, fade the p2 wave trial
             if (!state.dual) {
                 if (wave_trail_p2.opacity > 0) wave_trail_p2.opacity -= (0.02f * STEPS_HZ) * delta;
@@ -1467,7 +1483,11 @@ void game_loop() {
         }
 #endif
 
-        if (being_faded) {
+        if (being_faded
+#ifdef __PSP__
+            && level_start_delay <= 0.f
+#endif
+        ) {
             if (song_loaded) unpause_playback_mp3();
             being_faded = false;
         }
@@ -1560,6 +1580,11 @@ void game_assets_init() {
 #ifdef __PSP__
     boostSheet = C2D_SpriteSheetLoad("romfs:/gfx/boost.t3x");
     if (!boostSheet) svcBreak(USERBREAK_PANIC);
+
+    // GD 2.1's objects (psp/tools/import2p1.py): their own two sheets
+    spriteSheet2p1 = C2D_SpriteSheetLoad("romfs:/gfx/sprites_2p1.t3x");
+    spriteSheetAnim = C2D_SpriteSheetLoad("romfs:/gfx/animated.t3x");
+    player_effects_sheet = C2D_SpriteSheetLoad("romfs:/gfx/playerEffects.t3x");
 #endif
 
     initParticleSystem(&touch_drag_particles, &touch_drag_effect);
@@ -1731,6 +1756,8 @@ int main(int argc, char* argv[]) {
         state.noclip = true;
         game_state = STATE_GAME;
         psp_autoload_test = true;
+        extern int psp_dump_glow_budget;
+        psp_dump_glow_budget = 60;
     }
 #endif
 

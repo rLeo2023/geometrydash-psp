@@ -60,6 +60,20 @@ def portal_sheet_texture(name):
     lines = [l.strip() for l in open(os.path.join(ROOT, 'gfx', 'portals', 'portals.t3s'))
              if l.strip()]
     return PORTAL_SHEET_START + lines.index(name) - 1  # the first line is the .t3s options
+
+
+def glow_sheet_index(name):
+    """A glow layer's frame in the glow sheet (gfx/glow/glow.t3s), or -1.
+
+    The glow must come from the glow sheet, as in GD and gd3ds-2.1: a glow
+    sprite is a touch bigger than the block it outlines, so drawn from the
+    wiidash sheet (where the same PNG is scaled a little off) it drifts off
+    the block. The glow sheet already holds every one of them."""
+    if not hasattr(glow_sheet_index, 'map'):
+        lines = [l.strip() for l in open(os.path.join(ROOT, 'gfx', 'glow', 'glow.t3s'))
+                 if l.strip()]
+        glow_sheet_index.map = {n: i for i, n in enumerate(lines[1:])}
+    return glow_sheet_index.map.get(name, -1)
 # wiidash's hitbox over gen2objects' (which had a portal's): the teleports'
 # sits 12 to the front, 90 long. Levels count on it (Deadlocked puts a
 # gravity portal on the way in, to be touched first)
@@ -531,7 +545,7 @@ def wii_row(oid, w, blocks, sprite, defs, glow_details=False, extras=None):
         'LAYER_B4': -3, 'LAYER_B3': -1, 'LAYER_B2': 1, 'LAYER_B1': 3, 'LAYER_T1': 5,
         'LAYER_T2': 7, 'LAYER_T3': 9, 'LAYER_T4': 11}.get(w.get('def_zlayer'), 3)
     z_order = int(num(w.get('def_zorder'), 0))
-    glow_ref = sprite('wii:' + names[glow[0]]) if glow else -1
+    glow_ref = glow_sheet_index(names[glow[0]]) if glow else -1
     return '{ %d, %d, %.2f, %.2f, %d, %d, %d, %s, 0, 1.00, %d, %s, %s, %d }' % (
         sprite('wii:' + names[main]), glow_ref, num(layers[main].get('x_offset')), -num(layers[main].get('y_offset')),
         z_layer, z_order, base_color, color(layers[main]), len(children), children_ref, hitbox_ref,

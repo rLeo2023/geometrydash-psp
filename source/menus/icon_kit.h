@@ -14,6 +14,7 @@ extern int selected_wave;
 extern int selected_trail;
 #ifdef __PSP__
 extern int selected_robot;
+extern int selected_spider;
 #endif
 
 extern int selected_p1;

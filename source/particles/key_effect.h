@@ -19,5 +19,10 @@ void key_effect_spawn(float x, float y, int base_tex, int detail_tex,
                       int main_channel, int detail_channel,
                       float scale_x, float scale_y,
                       unsigned char flip_x, unsigned char flip_y);
+void collectable_effect_spawn(float x, float y, int base_tex, int detail_tex,
+                              int main_channel, int detail_channel,
+                              float detail_x, float detail_y,
+                              float scale_x, float scale_y,
+                              unsigned char flip_x, unsigned char flip_y);
 void update_key_effect(float delta);
 void draw_key_effect();

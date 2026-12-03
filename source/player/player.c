@@ -133,6 +133,13 @@ float convert_to_closest_rotation(float rotation, float angle) {
     return snapped;
 }
 
+#ifndef ROBOT_FIRE_OUT_TIME
+#define ROBOT_FIRE_OUT_TIME 0.15f
+#endif
+#ifndef ROBOT_FIRE_MIN_SCALE
+#define ROBOT_FIRE_MIN_SCALE 0.05f
+#endif
+
 void cube_gamemode(Player *player) {
     int mult = player->rotation_direction;
     
@@ -153,8 +160,6 @@ void cube_gamemode(Player *player) {
     }
 
 #ifdef __PSP__
-    // Robot (as wiidash does it): rises at a constant speed while the jump is
-    // held, up to 1.5 / 5.4 s; the rest of the time it falls at 0.9 gravity
     if (player->robot) {
         if (player->robot_boost > 0 && state.input.holdJump && !player->on_ground) {
             player->gravity = 0;
@@ -162,24 +167,46 @@ void cube_gamemode(Player *player) {
         } else {
             player->robot_boost = 0;
             player->gravity = -2794.1082f * 0.9f;
-            // the rise is over: falling
             if (player->robot_anim == ROBOT_ANIM_JUMP) {
                 player->robot_anim = ROBOT_ANIM_FALL_START;
                 player->robot_anim_t = 0;
             }
         }
 
-        // the fire under its feet while it rises: GD's burstEffect2, small
-        // red-to-yellow squares (not the ship's trail)
+        // 2.1 robot fire: scale-animated sprite + particles while rising
         bool rising = player->robot_boost > 0 && state.input.holdJump && !player->on_ground;
+        if (rising) {
+            if (!player->robot_fire_visible || player->robot_fire_out) {
+                player->robot_fire_visible = true;
+                player->robot_fire_out = false;
+                player->robot_fire_timer = 0.f;
+                player->robot_fire_scale = 0.1f;
+            } else {
+                player->robot_fire_timer += STEPS_DT;
+                float t = player->robot_fire_timer;
+                if (t < 0.05f) player->robot_fire_scale = 0.1f + (0.3f - 0.1f) * (t / 0.05f);
+                else if (t < 0.2f) player->robot_fire_scale = 0.3f + (0.9f - 0.3f) * ((t - 0.05f) / 0.15f);
+                else if (t < 0.25f) player->robot_fire_scale = 0.9f + (0.95f - 0.9f) * ((t - 0.2f) / 0.05f);
+                else player->robot_fire_scale = 0.95f + (1.0f - 0.95f) * MIN((t - 0.25f) / 0.85f, 1.f);
+            }
+        } else if (player->robot_fire_visible) {
+            if (!player->robot_fire_out) {
+                player->robot_fire_out = true;
+                player->robot_fire_timer = 0.f;
+                player->robot_fire_exit_scale = player->robot_fire_scale;
+            } else {
+                player->robot_fire_timer += STEPS_DT;
+                float p = CLAMP(player->robot_fire_timer / ROBOT_FIRE_OUT_TIME, 0.f, 1.f);
+                player->robot_fire_scale = player->robot_fire_exit_scale + (ROBOT_FIRE_MIN_SCALE - player->robot_fire_exit_scale) * p;
+                if (player->robot_fire_timer >= ROBOT_FIRE_OUT_TIME) player->robot_fire_visible = false;
+            }
+        }
 
         ParticleSystem *robot_fire = &robot_fire_particles[state.current_player];
         robot_fire->emitterX = player->x - 4;
         robot_fire->emitterY = fabsf(gravBottom(player));
         robot_fire->emitting = rising;
         robot_fire->scale = (player->mini ? 0.6f : 1.0f);
-
-        // and no ship fire left over from a ship portal
         ship_fire_particles[state.current_player].emitting = false;
 
         // its animation (wiidash's): running on the ground; off it without
@@ -222,6 +249,13 @@ void cube_gamemode(Player *player) {
     } else if (player->on_ground) {
         player->consecutive_jumps = 0;
     }
+
+#ifdef __PSP__
+    // a J/S modifier block cancels a held jump this frame (GD 2.1)
+    if (player->holding_jump_cancelled && player->buffering_state == BUFFER_END) {
+        jump = false;
+    }
+#endif
 
     if (player->on_ground) {
         MotionTrail_StopStroke(trail);
@@ -612,12 +646,279 @@ void wave_gamemode(Player *player) {
     player->vel_y = (input * 2 - 1) * player_speeds[state.speed] * (player->mini ? 2 : 1);
 }
 
+#ifdef __PSP__
+/* ---- dash orbs (GD 2.1): the player travels along a fixed angle ---------- */
+
+// the angle a dash orb throws the player at, from the object's rotation
+float dash_orb_angle(int obj) {
+    float rotation = adjust_angle_y(objects.rotation[obj], objects.flippedH[obj]);
+    float angle = positive_fmodf(fmodf(-rotation, 360.f), 360.f);
+    if (fabsf(angle) > 90.f) angle = positive_fmodf((angle <= 0.f ? -180.f : 180.f) - angle, 360.f);
+    if (angle > 70.f) angle = (angle >= 180.f) ? -70.f : 70.f;
+    else if (angle < -70.f) angle = (angle > -180.f) ? -70.f : 70.f;
+    return angle;
+}
+
+void stop_dashing(Player *player) {
+    if (!player->dashing) return;
+    player->dashing = false;
+    player->dash_fire_timer = 0.f;
+    if (player->gamemode == GAMEMODE_PLAYER_BALL) player->ball_rotation_speed = 1.f;
+}
+
+/* ---- spider (GD 2.1, from gd3ds-2.1/source/player/player.cpp) ------------ */
+
+#define SPIDER_DASH_SCALE_DURATION 0.45f
+#define SPIDER_DASH_SCALE_START 0.4f
+#define SPIDER_RAY_MAX 256
+
+#define ROBOT_FIRE_MAX_AIR_TIME 1.23f
+#define ROBOT_FIRE_OUT_TIME 0.15f
+#define ROBOT_FIRE_MIN_SCALE 0.05f
+
+static bool spider_overlap(float px, float py, float pw, float ph,
+                           float ox, float oy, float ow, float oh) {
+    return fabsf(px - ox) < (pw + ow) * 0.5f && fabsf(py - oy) < (ph + oh) * 0.5f;
+}
+
+static bool spider_rect_hits(int obj, float minx, float miny, float maxx, float maxy) {
+    const ObjectHitbox *hb = game_objects[objects.id[obj]].hitbox;
+    float ox = objects.x[obj] + hb->x;
+    float oy = objects.y[obj] + hb->y;
+    float hw = objects.width[obj] * 0.5f;
+    float hh = objects.height[obj] * 0.5f;
+    return minx < ox + hw && maxx > ox - hw && miny < oy + hh && maxy > oy - hh;
+}
+
+static int spider_collect(float minx, float miny, float maxx, float maxy, int *out, bool hazard) {
+    int count = 0;
+    int sminx = (int)floorf(minx / SECTION_SIZE), smaxx = (int)floorf(maxx / SECTION_SIZE);
+    int sminy = (int)floorf(miny / SECTION_SIZE), smaxy = (int)floorf(maxy / SECTION_SIZE);
+    for (int sy = sminy; sy <= smaxy; sy++) {
+        for (int sx = sminx; sx <= smaxx; sx++) {
+            Section *sec = get_section(sx, sy);
+            if (!sec) continue;
+            for (int i = 0; i < sec->object_count; i++) {
+                int obj = sec->objects[i];
+                int id = objects.id[obj];
+                if (!is_valid_object(id)) continue;
+                const ObjectHitbox *hb = game_objects[id].hitbox;
+                if (!hb) continue;
+                if (objects.toggled[obj]) continue;
+                if (hazard) { if (hb->collision_type != HITBOX_HAZARD) continue; }
+                else { if (hb->collision_type != HITBOX_SOLID) continue; }
+                if (!spider_rect_hits(obj, minx, miny, maxx, maxy)) continue;
+                if (count < SPIDER_RAY_MAX) out[count++] = obj;
+            }
+        }
+    }
+    return count;
+}
+
+static void spider_sort(int *list, int count, bool upside_down) {
+    for (int i = 1; i < count; i++) {
+        int obj = list[i];
+        float key = upside_down ? -obj_getTop(obj) : obj_getBottom(obj);
+        int j = i - 1;
+        while (j >= 0) {
+            float prev = upside_down ? -obj_getTop(list[j]) : obj_getBottom(list[j]);
+            if (prev <= key) break;
+            list[j + 1] = list[j];
+            j--;
+        }
+        list[j + 1] = obj;
+    }
+}
+
+static float spider_slope_y(Player *player, int obj) {
+    float ydist = (player->upside_down ^ (grav_slope_orient(obj, player) >= ORIENT_UD_DOWN) ? -1.f : 1.f)
+                * (player->height / 2) / cosf(slope_angle(obj, player));
+    return expected_slope_y(obj, player) - ydist - grav(player, player->height / 2);
+}
+
+static void spider_test_jump(Player *player, bool is_retry) {
+    if (state.dead) return;
+
+    static int spider_solid[SPIDER_RAY_MAX];
+    static int spider_hazard[SPIDER_RAY_MAX];
+
+    float pw = player->width, ph = player->height;
+    float pleft = player->x - pw * 0.5f;
+    float pbottom = player->y - ph * 0.5f;
+    float ptop = player->y + ph * 0.5f;
+
+    float min_teleport = MAX(state.ground_y, player->y - 3000.f);
+    float max_teleport = MIN(state.ceiling_y, player->y + 3000.f);
+    float tolerance = 2.f;
+
+    float solid_miny = !player->upside_down ? (ptop - tolerance) : min_teleport;
+    float solid_maxy = !player->upside_down ? max_teleport : (pbottom + tolerance);
+    bool going_left = state.mirror_mult < 0;
+    float solid_minx = going_left ? (pleft - pw * 0.5f - 1.f) : (pleft + pw * 0.5f);
+    float solid_maxx = solid_minx + (pw * 0.5f + 1.f);
+
+    float hazard_minx = pleft;
+    float hazard_maxx = pleft + pw;
+    float extra_minx = hazard_minx;
+    float extra_maxx = hazard_maxx + 4.f;
+    float hazard_width = (player->mini ? 0.6f : 1.f) * 8.f;
+    float haz_narrow_minx = hazard_minx + (solid_maxx - solid_minx - hazard_width) * 0.5f;
+    float haz_narrow_maxx = haz_narrow_minx + hazard_width;
+
+    int solid_count = spider_collect(solid_minx, solid_miny, solid_maxx, solid_maxy, spider_solid, false);
+    int hazard_count = spider_collect(haz_narrow_minx, solid_miny, haz_narrow_maxx, solid_maxy, spider_hazard, true);
+
+    bool only_damaging = (solid_count == 0 && hazard_count != 0);
+    if (only_damaging || is_retry) {
+        is_retry = true;
+        solid_count = spider_collect(extra_minx, solid_miny, extra_maxx, solid_maxy, spider_solid, false);
+    }
+
+    spider_sort(spider_solid, solid_count, player->upside_down);
+    spider_sort(spider_hazard, hazard_count, player->upside_down);
+
+    float prev_land = 0.f, land = 0.f;
+    if (only_damaging) {
+        land = objects.y[spider_hazard[0]];
+    } else {
+        int i;
+        for (i = 0; i < solid_count; i++) {
+            int obj = spider_solid[i];
+            bool checking_slope = false;
+            if (!player->upside_down) land = obj_getBottom(obj) - ph * 0.5f;
+            else land = obj_getTop(obj) + ph * 0.5f;
+
+            if (game_objects[objects.id[obj]].hitbox->type == COLLISION_SLOPE) {
+                checking_slope = true;
+                land = spider_slope_y(player, obj);
+            }
+            if ((!player->upside_down && land < player->y - 10.f) ||
+                (player->upside_down && land > player->y + 10.f)) continue;
+            if (!going_left) { if (obj_getLeft(obj) <= player->x) break; }
+            else { if (obj_getRight(obj) >= player->x) break; }
+
+            bool hit = false;
+            for (int j = 0; j < solid_count; j++) {
+                if (j == i) continue;
+                int inner = spider_solid[j];
+                float oheight = objects.height[inner] - (checking_slope ? 0.f : 4.f);
+                if (spider_overlap(player->x, land, pw, ph, objects.x[inner], objects.y[inner], objects.width[inner], oheight)) {
+                    if (checking_slope) {
+                        if (prev_land != 0.f) land = !player->upside_down ? MIN(land, prev_land) : MAX(land, prev_land);
+                    } else {
+                        land = prev_land;
+                    }
+                    hit = true;
+                    prev_land = land;
+                    break;
+                }
+            }
+            if (!hit) break;
+        }
+        if (i >= solid_count) land = 0.f;
+    }
+
+    if (land == 0.f)
+        land = player->upside_down ? (min_teleport + ph * 0.5f) : (max_teleport - ph * 0.5f);
+
+    if (!only_damaging && hazard_count != 0) {
+        float hazard_y = objects.y[spider_hazard[0]];
+        if ((!player->upside_down && hazard_y < land) || (player->upside_down && hazard_y > land)) {
+            if (!is_retry) { spider_test_jump(player, true); return; }
+            land = hazard_y;
+        }
+    }
+
+    float old_y = player->y;
+    player->y = land;
+    player->upside_down = !player->upside_down;
+    player->vel_y = player->upside_down ? 1.f : -1.f;
+    player->on_ground = false;
+    player->on_ceiling = false;
+    player->left_ground = true;
+    player->inverse_rotation = false;
+    player->snap_rotation = true;
+    player->buffering_state = BUFFER_END;
+
+    player->spider_scale_active = true;
+    player->spider_scale_timer = 0.f;
+    player->flash_active = true;
+    player->flash_timer = 0.f;
+    player->flash_duration = 0.3f;
+    player->flash_delay = 0.05f;
+
+    {
+        Color dc = get_white_if_black(state.current_player == 1 ? p1_color : p2_color);
+        add_spider_dash_effect(player->x, old_y, land, player->upside_down, C2D_Color32(dc.r, dc.g, dc.b, 255));
+    }
+
+    player->spider_anim = SPIDER_ANIM_FALL;
+    player->spider_anim_t = 0.f;
+
+    update_rotation_direction(player);
+    clear_slope_data(player);
+
+    MotionTrail_Clear(trail);
+    trail->positionR = (Vec2D){player->x, player->y};
+}
+
+void spider_gamemode(Player *player) {
+    trail->positionR = (Vec2D){player->x, player->y};
+    trail->startingPositionInitialized = true;
+
+    if (!player->upside_down && player->vel_y < -810) player->vel_y = -810;
+    if (player->upside_down && player->vel_y > 810) player->vel_y = 810;
+
+    player->gravity = -2794.1082f * 0.6f;
+
+    if (player->y > 2794.f) kill_player(DEATH_FELL_OFF_LEVEL);
+
+    if (player->on_ground) {
+        player->spider_anim = (state.speed <= SPEED_NORMAL) ? SPIDER_ANIM_WALK : SPIDER_ANIM_RUN;
+        MotionTrail_StopStroke(trail);
+        if (player->slope_data.slope_id < 0) player->rotation = roundf(player->rotation / 90.f) * 90.f;
+    }
+
+    if (player->snap_rotation) player->rotation = 0;
+
+    drag_particles[state.current_player].emitterX = player->x;
+    drag_particles[state.current_player].emitterY = fabsf(gravBottom(player)) + (player->upside_down ? -2 : 2);
+    drag_particles[state.current_player].emitting = player->on_ground || player->on_ceiling;
+    drag_particles[state.current_player].gravityFlipped = player->upside_down;
+    drag_particles[state.current_player].scale = (player->mini ? 0.6f : 1.0f);
+    drag_particles[state.current_player].cfg.sourcePositionVariancey = 0;
+
+    if ((player->slope_data.slope_id >= 0 || player->on_ground) &&
+        (state.input.holdJump && player->buffering_state == BUFFER_READY)) {
+        spider_test_jump(player, false);
+        player->buffering_state = BUFFER_END;
+        player->jumped = true;
+    }
+
+    if (!player->on_ground && player->vel_y < 0 && player->spider_anim != SPIDER_ANIM_FALL) {
+        player->spider_anim = SPIDER_ANIM_FALL;
+    }
+
+    float anim_speed = (state.speed == SPEED_SLOW) ? 0.9f
+                     : (state.speed == SPEED_FAST) ? 1.15f
+                     : (state.speed == SPEED_FASTER) ? 1.3f : 1.0f;
+    if (player->mini) anim_speed /= 0.85f;
+    if (state.speed >= SPEED_FAST) anim_speed /= 1.1f;
+
+    player->spider_anim_t += STEPS_DT * anim_speed;
+}
+#endif
+
 void clamp_player_ground(Player *player) {
     bool slopeCheck = player->slope_data.slope_id >= 0 && (grav_slope_orient(player->slope_data.slope_id, player) == ORIENT_NORMAL_DOWN || grav_slope_orient(player->slope_data.slope_id, player) == ORIENT_UD_DOWN);
 
     // Check for ground collision
     if (getGroundBottom(player) < state.ground_y) {
-        if (player->ceiling_inv_time <= 0 && player->gravObj_id < 0 && player->gamemode == GAMEMODE_PLAYER && player->upside_down) {
+        if (player->ceiling_inv_time <= 0 && player->gravObj_id < 0 && player->gamemode == GAMEMODE_PLAYER && player->upside_down
+#ifdef __PSP__
+            && !player->spider
+#endif
+        ) {
             kill_player(DEATH_CEILING);
         }
 
@@ -632,7 +933,11 @@ void clamp_player_ground(Player *player) {
 
     // Check for ceiling collision
     if (getGroundTop(player) > state.ceiling_y) {
-        if (player->ceiling_inv_time <= 0  && player->gravObj_id < 0 && player->gamemode == GAMEMODE_PLAYER && !player->upside_down) {
+        if (player->ceiling_inv_time <= 0  && player->gravObj_id < 0 && player->gamemode == GAMEMODE_PLAYER && !player->upside_down
+#ifdef __PSP__
+            && !player->spider
+#endif
+        ) {
             kill_player(DEATH_CEILING);
         }
 
@@ -661,6 +966,9 @@ void run_player(Player *player) {
                 player_non_flying_landing(player);
             }
             player->time_since_ground = 0; 
+#ifdef __PSP__
+            stop_dashing(player);
+#endif
         } 
 
         // Ceiling
@@ -674,6 +982,9 @@ void run_player(Player *player) {
                 player->inverse_rotation = false;     
             } 
             player->time_since_ground = 0; 
+#ifdef __PSP__
+            stop_dashing(player);
+#endif
         } 
     }
     
@@ -697,7 +1008,12 @@ void run_player(Player *player) {
 
     switch (player->gamemode) {
         case GAMEMODE_PLAYER:
+#ifdef __PSP__
+            if (player->spider) spider_gamemode(player);
+            else cube_gamemode(player);
+#else
             cube_gamemode(player);
+#endif
             break;
         case GAMEMODE_SHIP:
             glitter_particles.emitterX = state.camera_x_middle;
@@ -733,6 +1049,18 @@ void run_player(Player *player) {
     
     player->time_since_ground += STEPS_DT;
 
+#ifdef __PSP__
+    // the 2.1 dash timers: the spider's scale-up and the white flash
+    if (player->spider_scale_active) {
+        player->spider_scale_timer += STEPS_DT;
+        if (player->spider_scale_timer >= SPIDER_DASH_SCALE_DURATION) player->spider_scale_active = false;
+    }
+    if (player->flash_active) {
+        player->flash_timer += STEPS_DT;
+        if (player->flash_timer >= player->flash_delay + player->flash_duration) player->flash_active = false;
+    }
+#endif
+
     // Fade wave trail if not in wave anymore or end animation started or mirror portal animation is happening
     if (player->gamemode != GAMEMODE_DART || state.mirroring || player->cutscene_timer > 0) {
         if (wave_trail->opacity > 0) wave_trail->opacity -= 0.02f;
@@ -744,7 +1072,11 @@ void run_player(Player *player) {
     }
 
     // Weird stuff indeed
+#ifdef __PSP__
+    if (!player->velocity_override && !player->dashing) {
+#else
     if (!player->velocity_override) {
+#endif
 		float newVel = player->vel_y + player->gravity * STEPS_DT;
 
 		// Player will fall off blocks a frame faster than expected
@@ -798,20 +1130,23 @@ void run_player(Player *player) {
         }
     }
 
-    // Handle rotation for ship and wave
-    if (player->gamemode == GAMEMODE_PLAYER) {
-        float lerp_speed = player_speed_mults[state.speed] * 0.175f;
+    // Handle rotation for ship and wave (skipped while dashing: the dash's own
+    // spin above must accumulate, as in gd3ds-2.1)
+    if (!player->dashing) {
+        if (player->gamemode == GAMEMODE_PLAYER) {
+            float lerp_speed = player_speed_mults[state.speed] * 0.175f;
 
-        if (player->on_ground || player->slope_data.slope_id >= 0) {
-            lerp_speed *= 3.0f;
-            player->rotation = RadToDeg(slerp_fancy(DegToRad(player->rotation), DegToRad(player->cube_target_rotation), MIN(STEPS_DT, STEPS_DT * lerp_speed) * 60));
-        } else {
-            player->rotation = player->cube_target_rotation;
+            if (player->on_ground || player->slope_data.slope_id >= 0) {
+                lerp_speed *= 3.0f;
+                player->rotation = RadToDeg(slerp_fancy(DegToRad(player->rotation), DegToRad(player->cube_target_rotation), MIN(STEPS_DT, STEPS_DT * lerp_speed) * 60));
+            } else {
+                player->rotation = player->cube_target_rotation;
+            }
         }
+        if (player->gamemode == GAMEMODE_SHIP) rotate_fly(player, 0.15f);
+        if (player->gamemode == GAMEMODE_DART) rotate_fly(player, player->mini ? 0.4f : 0.25f);
+        if (player->gamemode == GAMEMODE_BIRD) rotate_fly(player, 0.07f);
     }
-    if (player->gamemode == GAMEMODE_SHIP) rotate_fly(player, 0.15f);
-    if (player->gamemode == GAMEMODE_DART) rotate_fly(player, player->mini ? 0.4f : 0.25f);
-    if (player->gamemode == GAMEMODE_BIRD) rotate_fly(player, 0.07f);
 
     player->snap_rotation = false;
 }
@@ -831,6 +1166,9 @@ void handle_player(Player *player) {
             player->buffering_state = BUFFER_READY;
         }
     } else {
+#ifdef __PSP__
+        stop_dashing(player);
+#endif
         player->buffering_state = BUFFER_NONE;
     }
     
@@ -842,11 +1180,28 @@ void handle_player(Player *player) {
 
     player->gravObj_id = -1;
     player->potentialSlope_id = -1;
+#ifdef __PSP__
+    player->allow_dart_slide = false;
+    player->allow_head_hit = false;
+    player->holding_jump_cancelled = false;
+#endif
     
     player->timeElapsed += STEPS_DT;
 
     player->vel_x = player_speeds[state.speed]; 
     player->x += player->vel_x * STEPS_DT;
+#ifdef __PSP__
+    if (player->dashing) {
+        player->vel_y = 0;
+        player->y += (player->vel_x * STEPS_DT) * player->dash_slope;
+        player->dash_fire_timer += STEPS_DT;
+        if (player->gamemode == GAMEMODE_PLAYER || player->gamemode == GAMEMODE_PLAYER_BALL) {
+            player->rotation += (player->upside_down ? -1.f : 1.f) * (288.f / 0.3f) * STEPS_DT;
+        } else {
+            player->rotation = -player->dash_angle;
+        }
+    } else
+#endif
     player->y += player_get_vel(player, player->vel_y) * STEPS_DT;
 
     clamp_player_ground(player);
@@ -999,6 +1354,10 @@ void spawn_p1_trail(Player *player, int player_id) {
     trail_data->robot_anim = player->robot_anim;
     trail_data->robot_anim_t = player->robot_anim_t;
     if (trail_data->robot) trail_data->upside_down = player->upside_down;
+    trail_data->spider = player->spider && player->gamemode == GAMEMODE_PLAYER;
+    trail_data->spider_anim = player->spider_anim;
+    trail_data->spider_anim_t = player->spider_anim_t;
+    if (trail_data->spider) trail_data->upside_down = player->upside_down;
 #endif
     trail_data->x = player->x;
     trail_data->y = player->y;
@@ -1100,12 +1459,20 @@ void draw_p1_trail(Player *player, int player_id) {
             u32 color = (player_id == 1) ? C2D_Color32(p2_color.r, p2_color.g, p2_color.b, trail_data->opacity * 255) : C2D_Color32(p1_color.r, p1_color.g, p1_color.b, trail_data->opacity * 255);
 
 #ifdef __PSP__
+            if (trail_data->spider) {
+                // the spider's copy: its main color parts, in the pose it had
+                u8 anim = trail_data->spider_anim;
+                spawn_spider_at(get_mirror_x(calc_x, state.mirror_factor), calc_y, 0,
+                                flip_x, trail_data->upside_down, trail_data->scale,
+                                color, 0, color, false, &anim, trail_data->spider_anim_t);
+                continue;
+            }
             if (trail_data->robot) {
                 // the robot's copy: its main color parts, in the pose it had
                 u8 anim = trail_data->robot_anim;
                 spawn_robot_at(get_mirror_x(calc_x, state.mirror_factor), calc_y, 0,
                                flip_x, trail_data->upside_down, trail_data->scale,
-                               color, 0, &anim, trail_data->robot_anim_t);
+                               color, 0, &anim, trail_data->robot_anim_t, 0.f);
                 continue;
             }
 #endif
@@ -1123,6 +1490,89 @@ void draw_p1_trail(Player *player, int player_id) {
 }
 
 
+#ifdef __PSP__
+// the fire (and its white outline) the icon trails while dashing, from GD 2.1
+// (24 frames: fire 0..20, outline 21..41, playerEffects.psheet)
+static inline float dash_ease_in_out(float t) {
+    if (t < 0.5f) return 0.5f * (t * 2.f) * (t * 2.f);
+    return 1.f - 0.5f * (2.f - t * 2.f) * (2.f - t * 2.f);
+}
+
+void draw_dash_fire(Player *player) {
+    if (!player->dashing || state.dead || !player_effects_sheet) return;
+
+    float base_x = 0.9f, local_x = 0.f, local_y = 0.f;
+    if (player->gamemode == GAMEMODE_SHIP) { local_y = 2.f; base_x = 1.0f; }
+    else if (player->gamemode == GAMEMODE_BIRD) base_x = 0.95f;
+    else if (player->robot) local_x = 1.f;
+
+    float final_scale = base_x * 1.1f;
+    float t = player->dash_fire_timer;
+    float sx, sy;
+    if (t < 0.1f) {
+        float k = dash_ease_in_out(t / 0.1f);
+        sx = 0.3f + (final_scale * 0.9f - 0.3f) * k;
+        sy = 0.2f + (final_scale * 0.9f - 0.2f) * k;
+    } else if (t < 0.2f) {
+        float k = dash_ease_in_out((t - 0.1f) / 0.1f);
+        sx = final_scale * 0.9f + (final_scale * 0.1f) * k;
+        sy = sx;
+    } else {
+        sx = final_scale;
+        sy = final_scale;
+    }
+
+    float ck = CLAMP((t - 0.1f) / 0.2f, 0.f, 1.f);
+    Color target = (player == &state.player2) ? player->player_icons.p1_color : player->player_icons.p2_color;
+    Color color;
+    color.r = (unsigned char)(255.f + ((float)target.r - 255.f) * ck);
+    color.g = (unsigned char)(255.f + ((float)target.g - 255.f) * ck);
+    color.b = (unsigned char)(255.f + ((float)target.b - 255.f) * ck);
+
+    float calc_x = player->x - state.camera_x;
+    float calc_y = SCREEN_HEIGHT - (player->y - state.camera_y);
+
+    float rotation = -player->dash_angle;
+    float rad = C3D_AngleFromDegrees(rotation);
+    float rot_x = local_x * cosf(rad) + local_y * sinf(rad);
+    float rot_y = local_x * sinf(rad) - local_y * cosf(rad);
+
+    float mx = state.mirror_mult < 0 ? (SCREEN_WIDTH - (calc_x + rot_x)) : (calc_x + rot_x);
+    float base_y = calc_y + rot_y;
+
+    static const signed char fire_off_x[12] = { -21, -22, -22, -24, -24, -24, -22, -21, -23, -23, -21, -19 };
+    static const signed char fire_off_y[12] = { 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    static const signed char outline_off_x[12] = { -21, -22, -22, -24, -24, -24, -22, -21, -23, -22, -21, -19 };
+
+    int frame = (int)(player->timeElapsed / ((0.04f / player_speed_mults[state.speed]) * (1.f - fabsf(player->dash_angle) / 70.f * 0.4f))) % 12;
+
+    float px = mx + fire_off_x[frame] * cosf(rad);
+    float py = base_y + fire_off_x[frame] * sinf(rad);
+
+    C2D_Sprite spr = { 0 };
+    C2D_ImageTint tint;
+    change_blending(true);
+    C2D_SpriteFromSheet(&spr, player_effects_sheet, PLAYER_EFFECTS_FIRE_START + frame);
+    C2D_SpriteSetCenter(&spr, 0.5f, 0.5f);
+    C2D_SpriteSetPos(&spr, (int)px, (int)py);
+    C2D_SpriteSetScale(&spr, sx, sy);
+    C2D_SpriteSetRotationDegrees(&spr, rotation);
+    C2D_PlainImageTint(&tint, C2D_Color32(color.r, color.g, color.b, 255), 1.f);
+    C2D_DrawSpriteTinted(&spr, &tint);
+    change_blending(false);
+
+    px = mx + outline_off_x[frame] * cosf(rad);
+    C2D_SpriteFromSheet(&spr, player_effects_sheet, PLAYER_EFFECTS_OUTLINE_START + frame);
+    C2D_SpriteSetCenter(&spr, 0.5f, 0.5f);
+    C2D_SpriteSetPos(&spr, (int)px, (int)py);
+    C2D_SpriteSetScale(&spr, sx, sy);
+    C2D_SpriteSetRotationDegrees(&spr, rotation);
+    C2D_PlainImageTint(&tint, C2D_Color32(255, 255, 255, 150), 1.f);
+    C2D_DrawSpriteTinted(&spr, &tint);
+}
+#endif
+
+
 void draw_player(Player *player) {
     // Don't draw player if dead
     if (state.dead) return;
@@ -1130,12 +1580,30 @@ void draw_player(Player *player) {
     // Don't draw player if respawning and should hide
     if (state.respawn_effect_data.active && state.respawn_effect_data.hide_player) return;
 
+#ifdef __PSP__
+    draw_dash_fire(player);
+#endif
+
     float calc_x = ((player->x - state.camera_x));
     float calc_y = SCREEN_HEIGHT - ((player->y - state.camera_y));
 
     Color p1_color = player->player_icons.p1_color;
     Color p2_color = player->player_icons.p2_color;
     Color glow_color = player->player_icons.glow_color;
+
+#ifdef __PSP__
+    // 2.1's playerFlash: the icon washes toward white, then back
+    if (player->flash_active) {
+        float flash_t = player->flash_timer - player->flash_delay;
+        float flash_k = (flash_t <= 0.f) ? 0.f : CLAMP(flash_t / player->flash_duration, 0.f, 1.f);
+        p1_color.r = (unsigned char)(255.f + ((float)p1_color.r - 255.f) * flash_k);
+        p1_color.g = (unsigned char)(255.f + ((float)p1_color.g - 255.f) * flash_k);
+        p1_color.b = (unsigned char)(255.f + ((float)p1_color.b - 255.f) * flash_k);
+        p2_color.r = (unsigned char)(255.f + ((float)p2_color.r - 255.f) * flash_k);
+        p2_color.g = (unsigned char)(255.f + ((float)p2_color.g - 255.f) * flash_k);
+        p2_color.b = (unsigned char)(255.f + ((float)p2_color.b - 255.f) * flash_k);
+    }
+#endif
 
     u32 primary_color = C2D_Color32(p1_color.r, p1_color.g, p1_color.b, 255);
     u32 secondary_color = C2D_Color32(p2_color.r, p2_color.g, p2_color.b, 255);
@@ -1184,10 +1652,20 @@ void draw_player(Player *player) {
     switch (player->gamemode) {
         case GAMEMODE_PLAYER:
 #ifdef __PSP__
+            if (player->spider) {
+                float sscale = scale;
+                if (player->spider_scale_active) {
+                    float st = CLAMP(player->spider_scale_timer / SPIDER_DASH_SCALE_DURATION, 0.f, 1.f);
+                    sscale *= SPIDER_DASH_SCALE_START + (1.f - SPIDER_DASH_SCALE_START) * elasticEaseOut(st, 0.35f);
+                }
+                spawn_spider_at(calc_x_mirror, calc_y, 0, flip_x, player->upside_down, sscale,
+                                primary_color, secondary_color, C2D_Color32(glow_color.r, glow_color.g, glow_color.b, 255), glow_enabled, &player->spider_anim, player->spider_anim_t);
+                break;
+            }
             if (player->robot) {
-                // always upright (the cube's turns are 90 degree steps)
                 spawn_robot_at(calc_x_mirror, calc_y, 0, flip_x, player->upside_down, scale,
-                               primary_color, secondary_color, &player->robot_anim, player->robot_anim_t);
+                               primary_color, secondary_color, &player->robot_anim, player->robot_anim_t,
+                               player->robot_fire_visible ? player->robot_fire_scale : 0.f);
                 break;
             }
 #endif

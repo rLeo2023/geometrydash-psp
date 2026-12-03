@@ -2,7 +2,7 @@
 
 #include <3ds.h>
 
-#define MAIN_LEVELS_NUM 20
+#define MAIN_LEVELS_NUM 21
 
 enum MainLevelDifficulties {
     MAIN_DIFF_EASY,

@@ -89,7 +89,8 @@ package: EBOOT.PBP
 		n=$$(basename $$f .t3s); \
 		if [ ! -f $(OUT)/romfs/gfx/$$n.psheet ] || [ $$f -nt $(OUT)/romfs/gfx/$$n.psheet ] \
 			|| [ psp/tools/mkatlas.py -nt $(OUT)/romfs/gfx/$$n.psheet ] \
-			|| [ -n "$$(find psp/gfx -newer $(OUT)/romfs/gfx/$$n.psheet -name '*.png' 2>/dev/null)" ]; then \
+			|| [ -n "$$(find psp/gfx -newer $(OUT)/romfs/gfx/$$n.psheet -name '*.png' 2>/dev/null)" ] \
+			|| [ -n "$$(find $$(dirname $$f) -newer $(OUT)/romfs/gfx/$$n.psheet -name '*.png' 2>/dev/null)" ]; then \
 			python3 psp/tools/mkatlas.py $$f $(OUT)/romfs/gfx/$$n.psheet || exit 1; \
 		fi; \
 	done
@@ -102,6 +103,12 @@ package: EBOOT.PBP
 	@if [ -d "$(STEAM_RES)/icons" ] && { [ ! -f $(OUT)/romfs/gfx/robots.psheet ] \
 			|| [ psp/tools/mkrobots.py -nt $(OUT)/romfs/gfx/robots.psheet ]; }; then \
 		python3 psp/tools/mkrobots.py "$(STEAM_RES)" psp/build/robots $(OUT)/romfs/gfx/robots.psheet || exit 1; \
+	fi
+	@# the spiders (the 2.1 gamemode's icons), from gd3ds-2.1's pre-cut PNGs
+	@if [ -d "$(SPIDER_ART)" ] && { [ ! -f $(OUT)/romfs/gfx/spiders.psheet ] \
+			|| [ psp/tools/mkspiders.py -nt $(OUT)/romfs/gfx/spiders.psheet ] \
+			|| [ -n "$$(find $(SPIDER_ART) -newer $(OUT)/romfs/gfx/spiders.psheet -name '*.png' 2>/dev/null)" ]; }; then \
+		python3 psp/tools/mkspiders.py "$(SPIDER_ART)" psp/build/spiders $(OUT)/romfs/gfx/spiders.psheet || exit 1; \
 	fi
 	cp -r romfs/main_levels romfs/menus romfs/sfx romfs/songs $(OUT)/romfs/
 	cp psp/menus/*_psp.txt $(OUT)/romfs/menus/
@@ -118,6 +125,9 @@ WIIDASH ?= wiidash
 # The player's own copy of GD (its Resources folder): the 2.0 levels'
 # official songs and the robots (psp/tools/mkrobots.py) come from it
 STEAM_RES ?= steam-resources/Resources
+
+# the 69 spider icons, pre-cut in the gd3ds-2.1 reference (gfx/icons/spider)
+SPIDER_ART ?= gd3ds-2.1/gfx/icons/spider
 
 # ---- the folder PPSSPP runs -----------------------------------------------
 

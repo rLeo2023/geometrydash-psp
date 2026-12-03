@@ -40,7 +40,12 @@ static void ui_icon_draw(UIElement* e, UITransform *transform) {
         // standing: the run's first pose
         u8 anim = ROBOT_ANIM_RUN;
         spawn_robot_id_at(icon->index, transform->x, transform->y, 0, 0, 0, transform->scaleX,
-            color1, color2, &anim, 0);
+            color1, color2, &anim, 0, 0.f);
+    } else if (icon->gamemode == SPIDER) {
+        // standing: the idle pose
+        u8 anim = SPIDER_ANIM_IDLE;
+        spawn_spider_id_at(icon->index, transform->x, transform->y, 0, 0, 0, transform->scaleX,
+            color1, color2, color1, false, &anim, 0);
 #endif
     } else {
         spawn_icon_at(

@@ -36,7 +36,11 @@ typedef enum {
 // psp/tools/mkrobots.py's ROBOTS)
 #define ROBOT_COUNT 25
 #define ICON_COUNT_ROBOT (ROBOT_COUNT + 1)
-#define ICON_KIT_PAGES 7
+// spider page (2.1): cube-variant gamemode like the robot
+#define SPIDER 7
+#define SPIDER_COUNT 69
+#define ICON_COUNT_SPIDER (SPIDER_COUNT + 1)
+#define ICON_KIT_PAGES 8
 #else
 #define ICON_KIT_PAGES 6
 #endif

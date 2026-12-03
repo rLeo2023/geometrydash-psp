@@ -47,6 +47,7 @@ static int current_wave_page = 0;
 static int current_trail_page = 0;
 #ifdef __PSP__
 static int current_robot_page = 0;
+static int current_spider_page = 0;
 #endif
 
 static int last_displayed_gamemode = 0;
@@ -59,6 +60,7 @@ int selected_wave = 1;
 int selected_trail = 1;
 #ifdef __PSP__
 int selected_robot = 1;
+int selected_spider = 1;
 #endif
 
 int selected_p1 = 0;
@@ -76,6 +78,7 @@ static const int gamemode_icon_count[ICON_KIT_PAGES] = {
     TRAIL_COUNT,
 #ifdef __PSP__
     ICON_COUNT_ROBOT,
+    ICON_COUNT_SPIDER,
 #endif
 };
 
@@ -88,6 +91,7 @@ static int *current_pages[ICON_KIT_PAGES] = {
     &current_trail_page,
 #ifdef __PSP__
     &current_robot_page,
+    &current_spider_page,
 #endif
 };
 
@@ -95,7 +99,7 @@ static UIButton *gamemode_btns[ICON_KIT_PAGES];
 
 // the pages' buttons left to right (L and R go along them)
 #ifdef __PSP__
-static const int page_order[ICON_KIT_PAGES] = { 0, 1, 2, 3, 4, ROBOT, TRAIL };
+static const int page_order[ICON_KIT_PAGES] = { 0, 1, 2, 3, 4, ROBOT, SPIDER, TRAIL };
 #else
 static const int page_order[ICON_KIT_PAGES] = { 0, 1, 2, 3, 4, TRAIL };
 #endif
@@ -109,6 +113,7 @@ int *current_icons[ICON_KIT_PAGES] = {
     &selected_trail,
 #ifdef __PSP__
     &selected_robot,
+    &selected_spider,
 #endif
 };
 
@@ -120,14 +125,15 @@ int *current_colors[3] = {
 
 
 static const int button_images[ICON_KIT_PAGES] = {
-    341,
-    351,
-    325,
-    327,
-    329,
-    355,
+    341, // cube
+    351, // ship
+    325, // ball
+    327, // ufo
+    329, // wave
+    355, // trail (kept as-is)
 #ifdef __PSP__
-    349, // gj_robotBtn_off_001
+    349, // robot (kept as-is)
+    355, // spider
 #endif
 };
 static int icon_counter = 1;
@@ -163,9 +169,10 @@ static void disable_all_icon_buttons() {
     ui_button_set_image((UIButton *) ui_get_element_by_tag(&default_screen, "ball"), button_images[2], 0);
     ui_button_set_image((UIButton *) ui_get_element_by_tag(&default_screen, "ufo"),  button_images[3], 0);
     ui_button_set_image((UIButton *) ui_get_element_by_tag(&default_screen, "dart"), button_images[4], 0);
-    ui_button_set_image((UIButton *) ui_get_element_by_tag(&default_screen, "trail"), button_images[5], 0);
+    ui_button_set_image((UIButton *) ui_get_element_by_tag(&default_screen, "trail"), button_images[TRAIL], 0);
 #ifdef __PSP__
     ui_button_set_image((UIButton *) ui_get_element_by_tag(&default_screen, "robot"), button_images[ROBOT], 0);
+    ui_button_set_image((UIButton *) ui_get_element_by_tag(&default_screen, "spider"), button_images[SPIDER], 0);
 #endif
 }
 
@@ -217,12 +224,20 @@ static void set_robot_page(UIElement *e) {
     ui_button_set_image((UIButton *) e, button_images[ROBOT] + 1, 0);
     ui_run_func_on_tag(&default_screen, "icon", set_icon_index);
 }
+
+static void set_spider_page(UIElement *e) {
+    gamemode_page = SPIDER;
+    last_displayed_gamemode = SPIDER;
+    disable_all_icon_buttons();
+    ui_button_set_image((UIButton *) e, button_images[SPIDER] + 1, 0);
+    ui_run_func_on_tag(&default_screen, "icon", set_icon_index);
+}
 #endif
 
 static void set_trail_page(UIElement *e) {
-    gamemode_page = 5;
+    gamemode_page = TRAIL;
     disable_all_icon_buttons();
-    ui_button_set_image((UIButton *) e, button_images[5] + 1, 0);
+    ui_button_set_image((UIButton *) e, button_images[TRAIL] + 1, 0);
     ui_run_func_on_tag(&default_screen, "icon", set_trail_index); 
 }
 
@@ -270,6 +285,7 @@ static UIAction actions[] = {
     {"action_trail", set_trail_page },
 #ifdef __PSP__
     {"action_robot", set_robot_page },
+    {"action_spider", set_spider_page },
 #endif
     {"icons_left", move_index_left },
     {"icons_right", move_index_right },
@@ -311,6 +327,7 @@ void icon_kit_loop() {
     set_fade_status(FADE_STATUS_IN);
 #ifdef __PSP__
     robots_sheet_need(true);
+    spiders_sheet_need(true);
 #endif
 
     if (!playing_menu_loop) {
@@ -403,7 +420,7 @@ void icon_kit_loop() {
                     spawn_robot_at(200, icon_y, 0, 0, 0, icon_scale,
                         C2D_Color32(p1_color.r, p1_color.g, p1_color.b, 255),
                         C2D_Color32(p2_color.r, p2_color.g, p2_color.b, 255),
-                        &anim, robot_t);
+                        &anim, robot_t, 0.f);
                 } else
 #endif
                 spawn_icon_at(
@@ -422,6 +439,7 @@ void icon_kit_loop() {
             cfg_save();
 #ifdef __PSP__
             robots_sheet_need(false);
+            spiders_sheet_need(false);
 #endif
             game_state = STATE_MAIN_MENU;
             break;

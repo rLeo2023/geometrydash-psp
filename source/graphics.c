@@ -29,6 +29,7 @@
 #include "menus/core/ui_screen.h"
 
 #include "fonts/bigFont.h"
+#include "fonts/level_fonts.h"
 #include "particles/rays.h"
 #include "practice.h"
 
@@ -41,6 +42,10 @@
 #endif
 
 const Color white = { 255, 255, 255 };
+
+#ifdef __PSP__
+int psp_dump_glow_budget = 0;
+#endif
 
 int sprite_count = 0;
 
@@ -85,6 +90,12 @@ float touch_effect_drag_timer = 0.f;
 // the 2.0 objects' sheet (psp/tools/mkv2sheet.py, from the user's GD): may
 // not be there, then those objects draw nothing
 C2D_SpriteSheet spriteSheetV2;
+// GD 2.1's objects (psp/tools/import2p1.py): their sprites in two sheets of
+// their own, from SHEET_2P1_START and SHEET_ANIM_START (main.c loads them)
+C2D_SpriteSheet spriteSheet2p1;
+C2D_SpriteSheet spriteSheetAnim;
+// the dash fire/outline (GD 2.1): romfs:/gfx/playerEffects.psheet
+C2D_SpriteSheet player_effects_sheet;
 
 // GD 2.0's animated objects, as wiidash animates them (psp/tools/wii2objects.py):
 // fire, water and the loading circles swap sprites (FrameAnim); monsters and
@@ -105,6 +116,9 @@ typedef struct {
     const AnimPose *poses;        // frames x parts
 } SkelAnim;
 #include "objects_v2_anim.inc"
+/* the GD 2.1 frame-swap objects (psp/tools/import2p1.py) */
+static const FrameAnim frame_anims_2p1[];
+#include "objects_2p1_anim.inc"
 
 static float anim_clock;
 
@@ -115,7 +129,7 @@ void obj_anim_tick(float dt) {
 
 // the lookups were linear, once per object and frame: an id's answer never
 // changes, so it is looked up once and kept (NULL too)
-#define ANIM_CACHE_MAX 1400
+#define ANIM_CACHE_MAX 2000
 static const FrameAnim *frame_anim_of(int id) {
     static const FrameAnim *cache[ANIM_CACHE_MAX];
     static unsigned char done[ANIM_CACHE_MAX];
@@ -124,6 +138,9 @@ static const FrameAnim *frame_anim_of(int id) {
         done[id] = 1;
         for (size_t i = 0; i < sizeof(frame_anims) / sizeof(frame_anims[0]); i++)
             if (frame_anims[i].id == id) { cache[id] = &frame_anims[i]; break; }
+        if (!cache[id])
+            for (size_t i = 0; i < sizeof(frame_anims_2p1) / sizeof(frame_anims_2p1[0]); i++)
+                if (frame_anims_2p1[i].id == id) { cache[id] = &frame_anims_2p1[i]; break; }
     }
     return cache[id];
 }
@@ -168,6 +185,7 @@ static C2D_SpriteSheet *get_sprite_sheet(int index, int *rel_index);
 
 // a frame animation's sprite for a slot this frame (false: keep the row's)
 static bool frame_sprite(const FrameAnim *a, int slot, float t, C2D_Sprite *spr, float *scale, bool *flip) {
+    if (slot < 0 || slot >= a->slots) return false;
     int f = (int)(t * a->fps) % a->frames;
     int tex = a->tex[f * a->slots + slot];
     if (tex < 0) return false;
@@ -185,6 +203,14 @@ static bool frame_sprite(const FrameAnim *a, int slot, float t, C2D_Sprite *spr,
 
 static C2D_SpriteSheet *get_sprite_sheet(int index, int *rel_index) {
 #ifdef __PSP__
+    if (index >= SHEET_ANIM_START) {
+        *rel_index = index - SHEET_ANIM_START;
+        return &spriteSheetAnim;
+    }
+    if (index >= SHEET_2P1_START) {
+        *rel_index = index - SHEET_2P1_START;
+        return &spriteSheet2p1;
+    }
     if (index >= V2_TEXTURE_START) {
         *rel_index = index - V2_TEXTURE_START;
         return &spriteSheetV2;
@@ -315,15 +341,17 @@ void cache_all_sprites() {
     for (int id = 0; id < GAME_OBJECT_COUNT; id++) {
         const GameObject* obj = &game_objects[id];
 
-        // Skip if object has no texture
-        if (obj->texture < 0) continue;
+        // An object with no sprite of its own can still have children (the 2.1
+        // monsters: a -1 texture with detail parts): its children's templates
+        // are cached below all the same, the draw loop expects them
+        if (obj->texture >= 0) {
+            int tex;
+            C2D_SpriteSheet *sheet = get_sprite_sheet(obj->texture, &tex);
 
-        int tex;
-        C2D_SpriteSheet *sheet = get_sprite_sheet(obj->texture, &tex);
-
-        C2D_SpriteFromSheet(&sprite_templates[id].parent_template, *sheet, tex);
-        C3D_TexSetFilter(sprite_templates[id].parent_template.image.tex, GPU_LINEAR, GPU_LINEAR);
-        C2D_SpriteSetCenter(&sprite_templates[id].parent_template, 0.5f, 0.5f);
+            C2D_SpriteFromSheet(&sprite_templates[id].parent_template, *sheet, tex);
+            C3D_TexSetFilter(sprite_templates[id].parent_template.image.tex, GPU_LINEAR, GPU_LINEAR);
+            C2D_SpriteSetCenter(&sprite_templates[id].parent_template, 0.5f, 0.5f);
+        }
 
         // Get glow frame
         if (obj->glow_frame >= 0) {
@@ -487,6 +515,10 @@ bool object_fades(int obj) {
 inline int get_color_channel(int col_type, int obj, const GameObject *game_obj) {
     int obj_id = objects.id[obj];
     int col_channel = game_obj->base_color;
+#ifdef __PSP__
+    // the monster/only-detail case: the detail color, picked below as DETAIL
+    if (col_type == COLOR_TYPE_ONLY_DETAIL) col_type = COLOR_TYPE_DETAIL;
+#endif
     if (col_type == COLOR_TYPE_BLACK) col_channel = 0;
     else if (col_type == COLOR_TYPE_WHITE) col_channel = -1;
     else {
@@ -713,18 +745,35 @@ int get_obj_random_layer(int obj, int id) {
 // Deco saws rotate slower than normal saws. If not a saw, rotation speed is just 0
 float get_rotation_speed(int id) {
 #ifdef __PSP__
-    // GD 2.0's (wiidash's speeds): it was a walk of the table for every 2.0
+    // GD 2.0/2.1 (wiidash's speeds): it was a walk of the table for every
     // object on screen, every frame; now one read (0: it doesn't turn)
     {
-        static short lut[1400];
+        static short lut[GAME_OBJECT_COUNT];
         static bool ready;
         if (!ready) {
             ready = true;
             for (size_t i = 0; i < sizeof(v2_spin) / sizeof(v2_spin[0]); i++)
-                lut[v2_spin[i].id] = v2_spin[i].speed;
+                if (v2_spin[i].id < GAME_OBJECT_COUNT) lut[v2_spin[i].id] = v2_spin[i].speed;
+            // GD 2.1's rotating objects (their speed in gd3ds-2.1's
+            // getRotationSpeed); 88..742 are the base table's below
+            static const struct { short id; short speed; } spin2p1[] = {
+                { 1330, 180 }, // the black orb turns (gd3ds-2.1's getRotationSpeed)
+                // 1582-1584 fireballs: rotation is driven by rotate triggers (1346) in level; no own spin
+                { 1521, 180 }, { 1525, 180 },
+                { 1522, 150 }, { 1526, 150 },
+                { 1523, 120 }, { 1527, 120 },
+                { 1524, 80 },  { 1528, 80 },
+                { 1619, 720 }, { 1620, 720 },
+                { 1705, 360 }, { 1706, 360 }, { 1707, 360 }, { 1708, 360 },
+                { 1709, 360 }, { 1710, 360 }, { 1734, 360 }, { 1735, 360 },
+                { 1736, 360 }, { 1752, 360 },
+                { 1831, 300 }, { 1832, 300 }, { 1833, 300 }, { 1834, 300 },
+            };
+            for (size_t i = 0; i < sizeof(spin2p1) / sizeof(spin2p1[0]); i++)
+                if (spin2p1[i].id < GAME_OBJECT_COUNT) lut[spin2p1[i].id] = spin2p1[i].speed;
         }
-        if (id >= 746 && id < 1400) return lut[id];
-        if (id >= 1400) return 0.f;
+        if (id >= 746 && id < GAME_OBJECT_COUNT) return lut[id];
+        if (id >= GAME_OBJECT_COUNT) return 0.f;
     }
 #endif
     switch (id) {
@@ -789,6 +838,11 @@ float get_object_pulse(float amplitude, int id, int layer) {
         case 84:
         case 141:
         case 1022: // the green (gravity) orb pulses like the others
+        case 1330: // the 2.1 orbs: black, red, dash, gravity dash, toggle
+        case 1333:
+        case 1704:
+        case 1751:
+        case 1594:
             return map_range(amplitude, 0.f, 1.f, 0.3f, 1.2f);
         case 15:
         case 16:
@@ -895,7 +949,7 @@ static void set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
     // carry on top of their channel color
     if (objects.main_col_HSV_enabled && objects.detail_col_HSV_enabled) {
         int game_object = vo->obj;
-        bool is_detail = (vo->col_type == COLOR_TYPE_DETAIL);
+        bool is_detail = (vo->col_type == COLOR_TYPE_DETAIL || vo->col_type == COLOR_TYPE_ONLY_DETAIL);
         // main HSV goes with the main (fill) color, detail HSV with the
         // border/detail color: applying both to every sprite put the rainbow
         // fill's hue on the border too, shifting it out of phase
@@ -957,10 +1011,6 @@ static void set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
     }
 
     int real_opacity = obj_opacity * opacity;
-#ifdef __PSP__
-    // the objects' glow, added over the screen, was much stronger than GD's
-    if (vo->layer == 1) real_opacity = real_opacity * 3 / 5;
-#endif
 
     // Set opacity here
     if (vo->layer == 0) objects.opacity[game_object] = real_opacity / 255.f;
@@ -976,7 +1026,7 @@ static void set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
 // the color channel of one object, looked for once per color type (the
 // parent and every child asked for the same one again)
 static int chan_of_cached(int *cache, int col_type, int obj_game, const GameObject *obj) {
-    if (col_type < 0 || col_type > COLOR_TYPE_GLOW)
+    if (col_type < 0 || col_type > COLOR_TYPE_ONLY_DETAIL)
         return get_color_channel(col_type, obj_game, obj);
     if (cache[col_type] == -2) cache[col_type] = get_color_channel(col_type, obj_game, obj);
     return cache[col_type];
@@ -998,7 +1048,8 @@ void spawn_object_at(
     // its glow and its children, and the channels by type
     float obj_opacity = (float)get_obj_opacity(obj_game, objects.x[obj_game] - state.camera_x);
     int base_channel = get_color_channel(COLOR_TYPE_BASE, obj_game, obj);
-    int chan_of[COLOR_TYPE_GLOW + 1] = { -2, -2, -2, -2, -2 };
+    int chan_of[COLOR_TYPE_ONLY_DETAIL + 1];
+    for (int i = 0; i <= COLOR_TYPE_ONLY_DETAIL; i++) chan_of[i] = -2;
 
     float rad = C3D_AngleFromDegrees(adjust_angle(deg, 0, state.mirror_mult < 0));
 #ifdef __PSP__
@@ -1034,7 +1085,7 @@ void spawn_object_at(
     const FrameAnim *fa = NULL;
     const SkelAnim *sa = NULL;
     float at = 0;
-    if (id >= 918 && id <= 1328 && obj_game >= 0) {
+    if (id >= 918 && obj_game >= 0) {
         fa = frame_anim_of(id);
         if (!fa) sa = skel_anim_of(id);
         if (fa) at = anim_time(obj_game, fa->own_clock);
@@ -1102,12 +1153,13 @@ void spawn_object_at(
 
         vo->obj = obj_game;
         vo->layer = 0;
-        vo->col_type = obj->color_type;
+        vo->col_type = get_color_type(obj, obj->color_type);
         vo->opacity = obj->opacity;
-        vo->col_channel = chan_of_cached(chan_of, obj->color_type, obj_game, obj);
+        vo->col_channel = chan_of_cached(chan_of, vo->col_type, obj_game, obj);
         viewable_objects_ptr[sprite_count] = vo;
         sprite_count++;
         set_sprite_tint(vo, obj_opacity, base_channel);
+
     }
 
     // Skip if no glow frame
@@ -1132,6 +1184,7 @@ void spawn_object_at(
         viewable_objects_ptr[sprite_count] = vo;
         sprite_count++;
         set_sprite_tint(vo, obj_opacity, base_channel);
+
     }
 
     // Spawn children
@@ -1169,7 +1222,12 @@ void spawn_object_at(
             int c_flip_x_mult = (c->flip_x ? -1 : 1);
             int c_flip_y_mult = (c->flip_y ? -1 : 1);
 
-            vo->spr = sprite_templates[id].child_templates[i];
+            if (sprite_templates[id].child_templates)
+                vo->spr = sprite_templates[id].child_templates[i];
+            else {
+                C2D_Sprite none = { 0 };
+                vo->spr = none;
+            }
 
             float pulse_scale = get_object_pulse(amplitude, id, i + 2);
 
@@ -1201,12 +1259,14 @@ void spawn_object_at(
 
             vo->obj = obj_game;
             vo->layer = i + 2;
-            vo->col_type = c->color_type;
+            vo->col_type = get_color_type(obj, c->color_type);
             vo->opacity = c->opacity;
-            vo->col_channel = chan_of_cached(chan_of, c->color_type, obj_game, obj);
+            vo->col_channel = chan_of_cached(chan_of, vo->col_type, obj_game, obj);
 #ifdef __PSP__
-            // a glow detail (the monsters'): the background's light color, as wiidash
-            if (c->color_type == COLOR_TYPE_GLOW) vo->col_channel = CHANNEL_LBG_NOLERP;
+            // a glow detail: gd3ds-2.1's getGlowChannel (the object's own color,
+            // or the background light for the few ids that use it), not a flat
+            // background-light for every monster glow
+            if (c->color_type == COLOR_TYPE_GLOW) vo->col_channel = get_glow_channel(obj_game);
 #endif
             viewable_objects_ptr[sprite_count] = vo;
             sprite_count++;
@@ -1222,24 +1282,31 @@ static uint32_t compute_sort_key(SpriteObject *s)
 {
     const int obj = s->obj;
 
-    // Player sprite is -1 so handle it there. GD draws it between the layers
-    // of z 3 and 5 (its main and blending batch nodes sit at -1/-2 and 2/3
-    // around the player): here a blending object goes one layer down, so the
-    // player's own slot is 4. At 5 it drew the additive water and gradients of
-    // Geometrical Dominator behind it instead of over it.
+    // Player sprite is -1: GD draws it between z 3 and 5 layers.
     if (obj == -1) {
-        return ((PLAYER_Z_LAYER + 8) << 18) | (0 << 16) | (0 << 8) | 0;
+        return ((PLAYER_Z_LAYER + 8) << 18) | (2 << 16) | (255 << 8) | 128;
     }
 
     const int id = objects.id[obj];
     const GameObject *game_obj = &game_objects[id];
 
+    // use the level's z layer/order; fall back to the object's defaults if unset
     int zlayer = objects.zlayer[obj] ? objects.zlayer[obj] : game_obj->z_layer;
+    int zorder = objects.zorder[obj] ? objects.zorder[obj] : game_obj->z_order;
 
-    // Blending makes zlayer one 
-    int col_channel = s->col_channel;
-
-    bool blending = col_channel > 0 && (channels[get_col_channel_index(col_channel)].blending ^ ((zlayer & 1) == 0));
+    // Blending makes zlayer one lower (matches gd3ds-2.1 / GD behavior)
+    bool blending;
+    if (obj_has_main(game_obj) && obj_has_detail(game_obj)) {
+        bool blending_main = (objects.col_channel[obj] > 0 &&
+            (channels[get_col_channel_index(objects.col_channel[obj])].blending ^ ((zlayer & 1) == 0)));
+        bool blending_detail = (objects.detail_col_channel[obj] > 0 &&
+            (channels[get_col_channel_index(objects.detail_col_channel[obj])].blending ^ ((zlayer & 1) == 0)));
+        blending = blending_main && blending_detail;
+    } else {
+        int col_channel = s->col_channel;
+        blending = col_channel > 0 &&
+            (channels[get_col_channel_index(col_channel)].blending ^ ((zlayer & 1) == 0));
+    }
 
     // If layer is a glow layer or it has blending, decrement it
     if (s->layer == 1 || blending) {
@@ -1249,39 +1316,44 @@ static uint32_t compute_sort_key(SpriteObject *s)
     int child_z = 0;
     int tex = game_obj->texture;
 
-    // If layer is a glow layer, it does something for sure
+    // If layer is a child/glow-derived layer
     if (s->layer > 1) {
         const ChildSprite *child = &game_obj->children[s->layer - 2];
         child_z = child->z - 1;
         tex = child->texture;
         zlayer += child->z_layer_offset;
     }
-    
-    // Glow layers always use spritesheet 2 (only for sorting purposes)
+
+    // Order among sprites at the same z (gd3ds-2.1's sheet buckets, mapped to
+    // the port's texture ranges): ports draws glow layers last (0), the
+    // portals sheet behind them (2), everything else normal (1), and the few
+    // animated swap-sheet ids first of all (3)
     int sheet;
     if (s->layer == 1) {
-        sheet = 2;
+        sheet = 0;
     } else {
-        sheet = tex < SPRITESHEET2_START ? 1 : 0;
+        sheet = (tex >= SPRITESHEET2_START && tex < V2_TEXTURE_START) ? 2 : 1;
+        switch (id) {
+            case 918: case 1327: case 1328: case 920: case 921: case 923: case 924:
+                sheet = 3;
+                break;
+        }
     }
-    
-    int zorder = objects.zorder[obj] ? objects.zorder[obj] : game_obj->z_order;
 
     // Move the pulserod ball
     if (id >= 15 && id <= 17 && s->layer == 2) {
         zlayer += 2;
-    } 
+    }
 
     s->zlayer = zlayer;
 
-    // Pack all variables into a nice 32 bit variable
+    // Pack into 32 bits (matches gd3ds-2.1 key layout)
     uint32_t zl = (uint32_t)(zlayer + 8);     // fits in 6 bits
-    uint32_t zb = (uint32_t)(blending);       // fits in 1 bit
-    uint32_t zs = (uint32_t)(sheet);          // fits in 1 bit
+    uint32_t zs = (uint32_t)(3 - sheet);      // fits in 2 bits
     uint32_t zo = (uint32_t)(zorder + 128);   // fits in 8 bits
     uint32_t cz = (uint32_t)(child_z + 128);  // fits in 8 bits
 
-    return (zl << 18) | (zb << 17) | (zs << 16) | (zo << 8) | cz;
+    return (zl << 18) | (zs << 16) | (zo << 8) | cz;
 }
 
 // the key the sprite got when it was made (set_sprite_tint: the object's
@@ -1645,7 +1717,7 @@ void draw_background(float x, float y) {
 }
 
 // a ground's sprites in grounds.t3s: the 2.0 ones take two (the fill after it)
-const int ground_indexes[G_COUNT] = { 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14 };
+const int ground_indexes[G_COUNT] = { 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26 };
 
 void draw_ground(float cam_x, float cam_y, float y, bool is_ceiling, int screen_width) {
 #ifdef __PSP__
@@ -1740,7 +1812,7 @@ void draw_ground(float cam_x, float cam_y, float y, bool is_ceiling, int screen_
 
     float line_offset = -((GROUND_SIZE / 2) - (LINE_HEIGHT / 2)) * mult;
     // the level's line (kA17): 1.9's is 0, the two 2.0 added are 1 and 2
-    static const int line_indexes[GROUND_LINES] = { 16, 0, 17 };
+    static const int line_indexes[GROUND_LINES] = { 28, 0, 29 };
     int line_id = level_info.ground_line_id;
     if (line_id < 0 || line_id >= GROUND_LINES) line_id = 0;
 
@@ -1803,7 +1875,9 @@ void draw_attempt_text() {
     float calc_y = SCREEN_HEIGHT - ((state.attempt_text_pos.y - state.camera_y));  
 
     if (calc_x > -200) {
-        draw_text(&bigFont_fontCharset, &bigFont_sheet, get_mirror_x(calc_x, state.mirror_factor), calc_y, 1, (settingsState.doNot ? -1 : 1), 0.5f, true, "Attempt %d", attempts);
+        const Charset *font = level_font ? level_font : &bigFont_fontCharset;
+        C2D_SpriteSheet *sheet = (loaded_level_font > 0 && level_font_sheet) ? &level_font_sheet : &bigFont_sheet;
+        draw_text(font, sheet, get_mirror_x(calc_x, state.mirror_factor), calc_y, 1, (settingsState.doNot ? -1 : 1), 0.5f, true, "Attempt %d", attempts);
     }
 }
 
@@ -1936,61 +2010,78 @@ void create_objects() {
     object_sorting_time = ticks / CPU_TICKS_PER_MSEC;
 }
 
-#ifdef __PSP__
-// the flame under the robot's feet while it rises: GD's fireBoost_001.png,
-// which the 3DS build never had (there the burst's squares stand in for it).
-// GD draws that one frame with a flicker, so the fire is two tongues a breath
-// apart, each one breathing and wobbling while the other holds
-static void draw_robot_boost_fire(Player *player) {
-    if (!boostSheet || !player->robot) return;
-    if (!(player->robot_boost > 0 && state.input.holdJump && !player->on_ground)) return;
 
-    bool up = player->upside_down;
-    float s = player->mini ? 0.6f : 1.f;
+// Spider dash effect (ported from gd3ds-2.1)
+#define MAX_SPIDER_DASH_FX 4
+#define SPIDER_DASH_FRAME_TIME 0.04f
+#define SPIDER_DASH_FRAME_COUNT 8
+#define SPIDER_DASH_LIFETIME (SPIDER_DASH_FRAME_TIME * SPIDER_DASH_FRAME_COUNT)
+#define SPIDER_DASH_WIDTH 221.f
 
-    // out of the feet (4 to the left, like the particles' emitter) and a hair
-    // past them, so the flame reads as coming out of them and not of the body
-    float feet = (up ? getTop(player) : getBottom(player)) + (up ? 2.f : -2.f);
-    float x = get_mirror_x(player->x - 4.f - state.camera_x, state.mirror_factor);
-    float y = SCREEN_HEIGHT - (feet - state.camera_y);
+typedef struct {
+    bool active;
+    float x, y;
+    float rotation;
+    float scaleX;
+    float elapsed;
+    u32 color;
+    unsigned int startFrame;
+} SpiderDashEffect;
 
-    // slanted back, like GD's (mirrored with the level); upside down the
-    // sprite is flipped too, and that alone would swing the slant forward
-    float lean = 26.f * state.mirror_mult * (up ? -1.f : 1.f);
-    float t = level_frame * 0.8f;
+static SpiderDashEffect spider_dash_effects[MAX_SPIDER_DASH_FX];
+static const signed char spider_dash_off_x[SPIDER_DASH_FRAME_COUNT] = { 2, -4, -31, -47, -55, -72, -79, -98 };
+static const signed char spider_dash_off_y[SPIDER_DASH_FRAME_COUNT] = { 0, 0, 0, 1, 1, 1, 1, 2 };
 
-    for (int i = 1; i >= 0; i--) {
+void add_spider_dash_effect(float x, float from_y, float to_y, bool upside_down, u32 color) {
+    SpiderDashEffect *fx = NULL;
+    for (int i = 0; i < MAX_SPIDER_DASH_FX; i++) {
+        if (!spider_dash_effects[i].active) { fx = &spider_dash_effects[i]; break; }
+    }
+    if (!fx) return;
+    fx->active = true;
+    fx->x = x;
+    fx->y = from_y + (to_y - from_y) * 0.5f;
+    fx->rotation = upside_down ? 90.f : -90.f;
+    fx->scaleX = (fabsf(from_y - to_y) + 30.f) / SPIDER_DASH_WIDTH;
+    fx->elapsed = 0.f;
+    fx->color = color;
+    fx->startFrame = frame_counter;
+}
+
+
+void draw_spider_dash_effects(float delta) {
+    if (!player_effects_sheet) return;
+    for (int i = 0; i < MAX_SPIDER_DASH_FX; i++) {
+        SpiderDashEffect *fx = &spider_dash_effects[i];
+        if (!fx->active) continue;
+        fx->elapsed += delta;
+        if (fx->elapsed >= SPIDER_DASH_LIFETIME) { fx->active = false; continue; }
+
+        float x = get_mirror_x(fx->x - state.camera_x, state.mirror_factor);
+        float y = SCREEN_HEIGHT - (fx->y - state.camera_y);
+        int frame = (int)(fx->elapsed / SPIDER_DASH_FRAME_TIME);
+        if (frame >= SPIDER_DASH_FRAME_COUNT) frame = SPIDER_DASH_FRAME_COUNT - 1;
+
+        float offx = spider_dash_off_x[frame] * fx->scaleX;
+        float offy = (float)spider_dash_off_y[frame];
+        float rad = C3D_AngleFromDegrees(fx->rotation);
+        float cr = cosf(rad), sr = sinf(rad);
+        float px = x + offx * cr - offy * sr;
+        float py = y + offx * sr + offy * cr;
+
+        C2D_ImageTint tint;
+        C2D_PlainImageTint(&tint, fx->color, 1.f);
         C2D_Sprite spr = { 0 };
-        C2D_SpriteFromSheet(&spr, boostSheet, 0);
-        C3D_TexSetFilter(spr.image.tex, GPU_LINEAR, GPU_LINEAR);
-        C2D_SpriteSetCenter(&spr, 0.5f, 0.f);
-        C2D_SpriteSetPos(&spr, x, y);
-        float ph = t + i * 1.9f;
-        // the outer tongue is the short one, the inner one the long
-        float breathe = (i ? 0.82f : 1.f);
-        float sw = breathe * (1.f + 0.14f * sinf(ph * 2.3f));
-        float sh = breathe * (1.f + 0.20f * sinf(ph * 3.1f + 0.9f));
-        C2D_SpriteSetScale(&spr, s * sw, s * sh * (up ? -1.f : 1.f));
-        C2D_SpriteSetRotation(&spr, C3D_AngleFromDegrees(
-            lean + 6.f * sinf(ph * 1.7f + i * 2.1f) * state.mirror_mult));
-        if (i) {
-            // the one behind, dimmer: the fire's depth
-            C2D_ImageTint tint;
-            C2D_PlainImageTint(&tint, C2D_Color32f(1.f, 1.f, 1.f, 0.55f), 1.f);
-            C2D_DrawSpriteTinted(&spr, &tint);
-        } else {
-            C2D_DrawSprite(&spr);
-        }
+        C2D_SpriteFromSheet(&spr, player_effects_sheet, PLAYER_EFFECTS_SPIDER_START + frame);
+        C2D_SpriteSetCenter(&spr, 0.5f, 0.5f);
+        C2D_SpriteSetPos(&spr, (int)px, (int)py);
+        C2D_SpriteSetScale(&spr, fx->scaleX, 1.f);
+        C2D_SpriteSetRotationDegrees(&spr, fx->rotation);
+        C2D_DrawSpriteTinted(&spr, &tint);
     }
 }
-#endif
-
 void draw_player_effects() {
     change_blending(true);
-#ifdef __PSP__
-    draw_robot_boost_fire(&state.player);
-    if (state.dual) draw_robot_boost_fire(&state.player2);
-#endif
     for (int i = 0; i < 2; i++) {
         drawParticleSystem(&drag_particles[i], 0, 0, 1.f);
         drawParticleSystem(&ship_fire_particles[i], 0, 0, 1.f);
@@ -2040,6 +2131,7 @@ void draw_player_graphics() {
     }
     draw_object_particles();
     draw_player_effects();
+    draw_spider_dash_effects(delta);
 
     if (!settingsState.lowDetailMode) draw_p1_trail(&state.player2, 1);
     
@@ -2091,6 +2183,7 @@ void draw_objects() {
             }
 
             change_blending(obj->blend);
+
 #else
             int col_channel = obj->col_channel;
             
@@ -2368,6 +2461,7 @@ typedef struct {
     int obj;
     float scale_x, scale_y;
     char *text;
+    int counter_item; // >=0: a GD 2.1 counter label, shows this item's count
 } TextObject;
 
 static TextObject *text_objs;
@@ -2412,12 +2506,28 @@ void text_object_add(int obj, const char *b64, float scale_x, float scale_y) {
         text_objs = grown;
         text_obj_cap = cap;
     }
-    text_objs[text_obj_count++] = (TextObject){ obj, scale_x > 0 ? scale_x : 1.f, scale_y > 0 ? scale_y : 1.f, (char *)out };
+    text_objs[text_obj_count++] = (TextObject){ obj, scale_x > 0 ? scale_x : 1.f, scale_y > 0 ? scale_y : 1.f, (char *)out, -1 };
 }
 
-// in bigFont, like the attempts' text, in their channel (white if none), with
+// GD 2.1's counter label (1615): a text that shows an item's count, updated
+// as the count changes (the count itself lives in triggers_v2.c)
+void text_object_add_counter(int obj, int item_id, float scale_x, float scale_y) {
+    if (text_obj_count == text_obj_cap) {
+        int cap = text_obj_cap ? text_obj_cap * 2 : 16;
+        TextObject *grown = realloc(text_objs, cap * sizeof(TextObject));
+        if (!grown) return;
+        text_objs = grown;
+        text_obj_cap = cap;
+    }
+    text_objs[text_obj_count++] = (TextObject){ obj, scale_x > 0 ? scale_x : 1.f, scale_y > 0 ? scale_y : 1.f, NULL, item_id };
+}
+
+// drawn with the level's font (kA18), in their channel (white if none), with
 // their groups' alpha and moves and the fade at the screen's edges
 void draw_text_objects(void) {
+    const Charset *font = level_font ? level_font : &bigFont_fontCharset;
+    C2D_SpriteSheet *sheet = (loaded_level_font > 0 && level_font_sheet) ? &level_font_sheet : &bigFont_sheet;
+
     for (int i = 0; i < text_obj_count; i++) {
         int obj = text_objs[i].obj;
         if (objects.toggled[obj]) continue;
@@ -2442,8 +2552,9 @@ void draw_text_objects(void) {
         C2D_ViewSave(&view);
         C2D_ViewTranslate(get_mirror_x(calc_x, state.mirror_factor), calc_y);
         if (objects.rotation[obj] != 0) C2D_ViewRotateDegrees(objects.rotation[obj]);
-        draw_text(&bigFont_fontCharset, &bigFont_sheet, 0, 0,
-                  text_objs[i].scale_x, text_objs[i].scale_y, 0.5f, false, "%s", text_objs[i].text);
+        draw_text(font, sheet, 0, 0,
+                  text_objs[i].scale_x, text_objs[i].scale_y, 0.5f, false, "%s",
+                  text_objs[i].counter_item >= 0 ? item_count_text(text_objs[i].counter_item) : text_objs[i].text);
         C2D_ViewRestore(&view);
     }
     draw_text_tint = C2D_Color32(255, 255, 255, 255);
@@ -2469,14 +2580,14 @@ void robots_sheet_need(bool need) {
 static const unsigned char robot_slot_part[ROBOT_PARTS] = { 3, 2, 4, 1, 3, 2, 4 };
 
 void spawn_robot_at(float x, float y, float deg, unsigned char flip_x, unsigned char flip_y,
-                    float scale, u32 p1_color, u32 p2_color, u8 *anim, float t) {
-    spawn_robot_id_at(selected_robot, x, y, deg, flip_x, flip_y, scale, p1_color, p2_color, anim, t);
+                    float scale, u32 p1_color, u32 p2_color, u8 *anim, float t, float robot_fire_scale) {
+    spawn_robot_id_at(selected_robot, x, y, deg, flip_x, flip_y, scale, p1_color, p2_color, anim, t, robot_fire_scale);
 }
 
 // the robot posed: its parts' second color, the main one over it and the
 // extra over both
 void spawn_robot_id_at(int id, float x, float y, float deg, unsigned char flip_x, unsigned char flip_y,
-                       float scale, u32 p1_color, u32 p2_color, u8 *anim, float t) {
+                       float scale, u32 p1_color, u32 p2_color, u8 *anim, float t, float robot_fire_scale) {
     // without the robots' sheet, the first one (from the 2.0 objects' sheet)
     bool own = robotSheet && id >= 1 && id <= ROBOT_COUNT;
     if (!own && !spriteSheetV2) return;
@@ -2519,6 +2630,20 @@ void spawn_robot_id_at(int id, float x, float y, float deg, unsigned char flip_x
         // the second color under the main one (a ghost copy: p2_color 0, only the main)
         int first = p2_color ? 1 : 0, last = (own && p2_color) ? -1 : 0;
         for (int layer = first; layer >= last; layer--) {
+#ifdef __PSP__
+            // 2.1: fire boost anchored to animation part 6, main layer, before drawing part
+            if (i == 6 && layer == 0 && robot_fire_scale > 0.05f && player_effects_sheet) {
+                C2D_Sprite fspr = { 0 };
+                C2D_SpriteFromSheet(&fspr, player_effects_sheet, PLAYER_EFFECTS_FIRE_BOOST);
+                C2D_SpriteSetCenter(&fspr, 0.5f, 0.0f);
+                C2D_SpriteSetPos(&fspr, sx_, sy_);
+                C2D_SpriteSetScale(&fspr, scale * psx * fx * robot_fire_scale, scale * psy * fy * robot_fire_scale);
+                C2D_SpriteSetRotation(&fspr, rad + C3D_AngleFromDegrees(turned ? -prot : prot) + C3D_AngleFromDegrees(flip_y ? 180.0f : 0.0f));
+                C2D_ImageTint ftint;
+                C2D_PlainImageTint(&ftint, C2D_Color32(255,255,255,255), 1.f);
+                C2D_DrawSpriteTinted(&fspr, &ftint);
+            }
+#endif
             int rel;
             C2D_SpriteSheet *sheet;
             if (own) {
@@ -2538,6 +2663,107 @@ void spawn_robot_id_at(int id, float x, float y, float deg, unsigned char flip_x
             C2D_SpriteSetScale(&spr, scale * psx * fx, scale * psy * fy);
             C2D_SpriteSetRotation(&spr, rad + C3D_AngleFromDegrees(turned ? -prot : prot));
             C2D_PlainImageTint(&tint, layer < 0 ? (0x00FFFFFF | (p1_color & 0xFF000000)) : colors[layer], 1.0f);
+            C2D_DrawSpriteTinted(&spr, &tint);
+        }
+    }
+}
+
+// spiders.psheet (psp/tools/mkspiders.py): 16 sprites a spider, 4 a part (main,
+// second color, uncolored extra, glow). The poses' parts are 0..3 (the order
+// of the reference's spiderN icon parts: part 1..4 = these).
+#include "player/spider_anim.inc"
+#include "player/spider_part_offsets.inc"
+static C2D_SpriteSheet spiderSheet;
+
+void spiders_sheet_need(bool need) {
+    if (need == (spiderSheet != NULL)) return;
+    if (need) {
+        spiderSheet = C2D_SpriteSheetLoad("romfs:/gfx/spiders.t3x");
+    } else {
+        C2D_SpriteSheetFree(spiderSheet);
+        spiderSheet = NULL;
+    }
+}
+
+void spawn_spider_at(float x, float y, float deg, unsigned char flip_x, unsigned char flip_y,
+                     float scale, u32 p1_color, u32 p2_color, u32 glow_color, bool glow, u8 *anim, float t) {
+    spawn_spider_id_at(selected_spider, x, y, deg, flip_x, flip_y, scale, p1_color, p2_color, glow_color, glow, anim, t);
+}
+
+// the spider posed: each part's layers bottom to top (main, second color over
+// it, the uncolored extra, the glow). Parts with no sprite are skipped.
+void spawn_spider_id_at(int id, float x, float y, float deg, unsigned char flip_x, unsigned char flip_y,
+                        float scale, u32 p1_color, u32 p2_color, u32 glow_color, bool glow, u8 *anim, float t) {
+    if (!spiderSheet || id < 1 || id > SPIDER_COUNT) return;
+
+    int a = *anim < sizeof(spider_anims) / sizeof(spider_anims[0]) ? *anim : SPIDER_ANIM_RUN;
+    float ft = t * 30.f;
+    int frames = spider_anims[a].frame_count;
+    int f = (int)ft % frames;
+    int g = (f + 1) % frames;
+    float k = ft - (int)ft;
+
+    float rad = C3D_AngleFromDegrees(deg);
+    float cos_r, sin_r;
+    psp_sincosf(rad, &sin_r, &cos_r);
+    int fx = flip_x ? -1 : 1;
+    int fy = flip_y ? -1 : 1;
+    bool turned = (fx * fy) < 0;
+
+    // tint per layer: 0 main (p1), 1 second (p2), 2 extra (uncolored), 3 glow
+    u32 layer_color[4] = { p1_color, p2_color, 0xFFFFFFFFu, glow_color };
+
+    const SpiderFrame *frame = &spider_anims[a].frames[f];
+    const SpiderFrame *nframe = &spider_anims[a].frames[g];
+
+    for (int i = 0; i < frame->part_count; i++) {
+        const SpiderPose *p = &frame->parts[i];
+        const SpiderPose *q = &nframe->parts[i];
+        // the spider's poses are the 2.1 data at its half scale (the port's robot
+        // poses are the same data doubled), so the position is doubled here too
+        float px = (p->px + (q->px - p->px) * k) * 2.f * fx;
+        float py = (p->py + (q->py - p->py) * k) * 2.f * fy;
+        float psx = p->sx + (q->sx - p->sx) * k;
+        float psy = p->sy + (q->sy - p->sy) * k;
+        float d = q->rot - p->rot;
+        if (d > 180.f) d -= 360.f;
+        if (d < -180.f) d += 360.f;
+        float prot = p->rot + d * k;
+
+        // y up in the data, down on screen; turned like the whole spider
+        float sx_ = x + (px * cos_r + py * sin_r) * scale;
+        float sy_ = y + (px * sin_r - py * cos_r) * scale;
+
+        int part = p->tex_part; // 0..3
+        // gd3ds-2.1 draws a part's second color layer (j1) first and its main (j0)
+        // over it (the realIndex 0<->1 swap): the same order here
+        static const int layer_order[4] = { 1, 0, 2, 3 };
+        for (int li = 0; li < 4; li++) {
+            int layer = layer_order[li];
+            if (layer == 3 && !glow) continue;
+            int rel = (id - 1) * 16 + part * 4 + layer;
+            C2D_Sprite spr = { 0 };
+            C2D_ImageTint tint;
+            C2D_SpriteFromSheet(&spr, spiderSheet, rel);
+            C2D_SpriteSetCenter(&spr, 0.5f, 0.5f);
+            C3D_TexSetFilter(spr.image.tex, GPU_LINEAR, GPU_LINEAR);
+
+            // 2.1: part.x/y is the layer's own offset within the icon (the eye/extra
+            // sits at a different spot than the head). Apply it in the part's local
+            // space, then rotate by the pose like 2.1 does.
+            float offx = spider_part_off[id - 1][part][layer][0] * fx;
+            float offy = spider_part_off[id - 1][part][layer][1] * fy;
+            float partRad = rad + C3D_AngleFromDegrees(turned ? -prot : prot);
+            float pr_c = cosf(partRad), pr_s = sinf(partRad);
+            float rotOffX = offx * pr_c + offy * pr_s;
+            float rotOffY = offx * pr_s - offy * pr_c;
+            C2D_SpriteSetPos(&spr, sx_ + rotOffX * scale, sy_ + rotOffY * scale);
+            // as gd3ds-2.1's spider: the sprite is always at the icon scale, the
+            // pose's own scale only picks its mirror (a -sx / -sy flips it)
+            C2D_SpriteSetScale(&spr, (psx < 0 ? -1.f : 1.f) * scale * fx,
+                                     (psy < 0 ? -1.f : 1.f) * scale * fy);
+            C2D_SpriteSetRotation(&spr, partRad);
+            C2D_PlainImageTint(&tint, layer_color[layer], 1.0f);
             C2D_DrawSpriteTinted(&spr, &tint);
         }
     }

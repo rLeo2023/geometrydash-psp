@@ -18,5 +18,6 @@ void clear_coyote_slope_data(Player *player);
 void slope_calc(int obj, Player *player);
 bool slope_touching(int obj, Player *player);
 float slope_snap_angle(int obj, Player *player);
+float expected_slope_y(int obj, Player *player);
 
 int get_player_touching_slopes(Player *player);

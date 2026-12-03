@@ -18,6 +18,11 @@ typedef enum {
    COLOR_TYPE_BLACK,
    COLOR_TYPE_WHITE,
    COLOR_TYPE_GLOW,
+#ifdef __PSP__
+   // GD 2.1: an object whose only colored part is its detail one (a monster's
+   // white body with its color in a detail child): draw it with the detail color
+   COLOR_TYPE_ONLY_DETAIL,
+#endif
 } ColorType;
 
 typedef enum {
@@ -66,9 +71,11 @@ typedef struct {
 #define TEXTURE_COUNT 883
 #ifdef __PSP__
 // and the objects GD 2.0 added (psp/tools/wii2objects.py), their sprites in
-// a sheet of their own from texture V2_TEXTURE_START
+// a sheet of their own from texture V2_TEXTURE_START, and GD 2.1's
+// (psp/tools/import2p1.py), whose sprites go to SHEET_2P1_START / SHEET_ANIM_START
 #include "objects_v2.h"
-#define GAME_OBJECT_COUNT GAME_OBJECT_COUNT_V2
+#include "objects_2p1.h"
+#define GAME_OBJECT_COUNT GAME_OBJECT_COUNT_2P1
 #else
 #define GAME_OBJECT_COUNT 746
 #endif

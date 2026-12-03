@@ -19,6 +19,7 @@
 
 #include "player/collision.h"
 #include "triggers_v2.h"
+#include "fonts/level_fonts.h"
 
 ObjectsArray objects = { 0 };
 
@@ -332,8 +333,48 @@ char *get_metadata_value(const char *levelString, const char *key) {
     return NULL;
 }
 
+static char *decompress_gdlvl_data(char *b64) {
+    fix_base64_url(b64);
+    unsigned char *decoded = malloc(strlen(b64));
+    if (!decoded) return NULL;
+    int decoded_len = base64_decode(b64, decoded);
+    if (decoded_len <= 0) {
+        output_log("Failed to decode base64\n");
+        free(decoded);
+        return NULL;
+    }
+    uLongf decompressed_len;
+    char *decompressed = decompress_data(decoded, decoded_len, &decompressed_len);
+    free(decoded);
+    if (!decompressed) {
+        output_log("Decompression failed (check zlib error above)\n");
+        return NULL;
+    }
+    return decompressed;
+}
+
 char *decompress_level(char *data) {
     printf("Loading level data...\n");
+
+    // .gdlvl: file is base64(gzip(inner xml/plist))
+    // detect by missing <plist header and base64-looking content
+    if (strncmp(data, "<?xml", 5) != 0 && strncmp(data, "<plist", 6) != 0 && strncmp(data, "<d>", 3) != 0) {
+        char *b64 = strdup(data);
+        if (!b64) return NULL;
+        char *decompressed = decompress_gdlvl_data(b64);
+        free(b64);
+        if (decompressed) {
+            // decompressed is inner plist/xml; recurse to extract k4
+            char *result = decompress_level(decompressed);
+            if (result == decompressed) {
+                // no k4 found, return as-is
+                return decompressed;
+            }
+            free(decompressed);
+            return result;
+        }
+        // not gdlvl, fall through
+    }
     
     char *b64 = extract_gmd_key((const char *) data, "k4", "s");
     if (!b64) {
@@ -1028,6 +1069,18 @@ bool obj_has_detail(const GameObject *obj) {
 }
 
 #ifdef __PSP__
+// gd3ds-2.1's getColorType: a detail part of an object with no main, and whose
+// own detail is not swapped to the main, draws with the detail color (the
+// monsters' white body with the color in a detail child)
+int get_color_type(const GameObject *obj, int col_type) {
+    if (col_type == COLOR_TYPE_DETAIL && !obj_has_main(obj)) {
+        return obj->swap_base_detail ? COLOR_TYPE_BASE : COLOR_TYPE_ONLY_DETAIL;
+    }
+    return col_type;
+}
+#endif
+
+#ifdef __PSP__
 // GD 2.0 teleport portals: the level saves only the way in (747) and how far
 // above it the way out is (54); the 749 is made at load, as GD (and wiidash)
 // do, right after the level's own objects
@@ -1116,6 +1169,19 @@ int parse_gd_object(const char *objStr, int obj) {
             else if (key == 129) sy = atof(tokens[i + 1]);
         }
         if (text) text_object_add(obj, text, scale * sx, scale * sy);
+    }
+    // a GD 2.1 counter label (1615): a text showing an item's count (80)
+    if (obj_id == 1615) {
+        int item_id = 0;
+        float scale = 1.f, sx = 1.f, sy = 1.f;
+        for (int i = 0; i + 1 < count; i += 2) {
+            int key = atoi(tokens[i]);
+            if (key == 80) item_id = atoi(tokens[i + 1]);
+            else if (key == 32) scale = atof(tokens[i + 1]);
+            else if (key == 128) sx = atof(tokens[i + 1]);
+            else if (key == 129) sy = atof(tokens[i + 1]);
+        }
+        text_object_add_counter(obj, item_id, scale * sx, scale * sy);
     }
 #endif
 
@@ -1599,19 +1665,31 @@ void load_level_info(char *data, char *level_string) {
     char *gamemode_data = get_metadata_value(level_string, "kA2");
 #ifdef __PSP__
     level_info.initial_robot = false;
-    if (gamemode_data && atoi(gamemode_data) >= GAMEMODE_COUNT) {
-        // 5 robot, 6 spider (as a robot for now)
-        level_info.initial_gamemode = GAMEMODE_PLAYER;
-        level_info.initial_robot = true;
+    level_info.initial_spider = false;
+    if (gamemode_data) {
+        int gm = atoi(gamemode_data);
+        if (gm == 5) {
+            level_info.initial_gamemode = GAMEMODE_PLAYER;
+            level_info.initial_robot = true;
+        } else if (gm >= 6) {
+            // 6 spider (and any later cube-variant, for now)
+            level_info.initial_gamemode = GAMEMODE_PLAYER;
+            level_info.initial_spider = true;
+        } else {
+            level_info.initial_gamemode = CLAMP(gm, 0, GAMEMODE_COUNT - 1);
+        }
         free(gamemode_data);
-    } else
-#endif
+    } else {
+        level_info.initial_gamemode = GAMEMODE_PLAYER;
+    }
+#else
     if (gamemode_data) {
         level_info.initial_gamemode = CLAMP(atoi(gamemode_data), 0, GAMEMODE_COUNT - 1);
         free(gamemode_data);
     } else {
         level_info.initial_gamemode = GAMEMODE_PLAYER;
     }
+#endif
 
     char *mini_data = get_metadata_value(level_string, "kA3");
     if (mini_data) {
@@ -1646,6 +1724,15 @@ void load_level_info(char *data, char *level_string) {
     } else {
         level_info.initial_upsidedown = 0; 
     }
+
+    // level font (kA18): 0 = Pusab/bigFont, 1..12 = gjFont01..12 (GD 2.0/2.1)
+    char *font_data = get_metadata_value(level_string, "kA18");
+    int font_index = 0;
+    if (font_data) {
+        font_index = CLAMP(atoi(font_data), 0, LEVEL_FONT_COUNT - 1);
+        free(font_data);
+    }
+    level_fonts_load(font_index);
 
     char *level_name_data = extract_gmd_key((const char *) data, "k2", "s");
     if (level_name_data) {
@@ -1704,6 +1791,12 @@ int load_level(char *path) {
     bool v2 = level_info.initial_robot;
     for (int i = 0; i < objects.count && !v2; i++) v2 = objects.id[i] >= ROBOT_PORTAL;
     v2_sheet_need(v2);
+
+    // the spiders' sheet only for a level with the 2.1 spider (its portal or
+    // the level starting in it)
+    bool spider = level_info.initial_spider;
+    for (int i = 0; i < objects.count && !spider; i++) spider = objects.id[i] == SPIDER_PORTAL;
+    spiders_sheet_need(spider);
 #endif
 
     // Set pulserod pulse ball image
@@ -1745,7 +1838,11 @@ void unload_level() {
 #ifdef __PSP__
     trig2_free();
     v2_sheet_need(false);
+    spiders_sheet_need(false);
 #endif
+    text_objects_clear();
+    level_fonts_free();
+    stop_mp3();
     free_arrays();
     free_sections();
     free_object_particles();
@@ -1755,8 +1852,6 @@ void unload_level() {
         free(colorChannels);
         colorChannels = NULL;
     }
-
-    stop_mp3();
 }
 
 char *get_level_name(char *data_ptr) {

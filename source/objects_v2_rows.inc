@@ -139,8 +139,8 @@
     { 2147, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_883, NULL, 1012 }, /* 883 block009b_04_001.png */
     { 2149, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_884, NULL, 1012 }, /* 884 block009b_05_001.png */
     { 2151, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_885, NULL, 1012 }, /* 885 block009b_06_001.png */
-    { 2154, 2153, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_886, hitbox_v2_886, 0 }, /* 886 blockOutline_14_glow_001.png */
-    { 2157, 2156, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_887, hitbox_v2_887, 0 }, /* 887 blockOutline_15_glow_001.png */
+    { 2154, 43, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_886, hitbox_v2_886, 0 }, /* 886 blockOutline_14_glow_001.png */
+    { 2157, 45, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_887, hitbox_v2_887, 0 }, /* 887 blockOutline_15_glow_001.png */
     { 2154, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_888, NULL, 1012 }, /* 888 block009b_slope_01_001.png */
     { 2157, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_889, NULL, 1012 }, /* 889 block009b_slope_02_001.png */
     { 2161, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_890, NULL, 1012 }, /* 890 block009c_01_001.png */
@@ -262,11 +262,11 @@
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL }, /* 1006 edit_ePulseBtn_001.png */
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL }, /* 1007 edit_eAlphaBtn_001.png */
     { 2285, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1008 d_gradient_b_06_001.png */
-    { 2286, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1009 d_gradient_b_02_001.png */
-    { 2287, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1010 d_gradient_b_03_001.png */
-    { 2288, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1011 d_gradient_c_01_001.png */
-    { 2289, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1012 d_gradient_c_02_001.png */
-    { 2290, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1013 d_gradient_c_03_001.png */
+    { 207, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1009 d_gradient_b_02_001.png */
+    { 208, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1010 d_gradient_b_03_001.png */
+    { 212, -1, 0.00, -1.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1011 d_gradient_c_01_001.png */
+    { 213, -1, 0.00, 0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1012 d_gradient_c_02_001.png */
+    { 214, -1, 0.00, 0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1013 d_gradient_c_03_001.png */
     { 2291, -1, 0.00, -0.00, 1, -7, 1011, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1014 block010_slope_01_001.png */
     { 2292, -1, 0.00, -0.00, 1, -7, 1011, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1015 block010_slope_02_001.png */
     { 2293, -1, 0.00, -0.00, 1, -7, 1011, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1016 block010_slope_square_01_001.png */
@@ -407,11 +407,11 @@
     { 2425, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1151 square_g_14_001.png */
     { 2426, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1152 square_g_15_001.png */
     { 2427, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1153 square_g_16_001.png */
-    { 2429, 2428, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1154, 0 }, /* 1154 smallOutline_01_glow_001.png */
-    { 2431, 2430, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1155, 0 }, /* 1155 smallOutline_02_glow_001.png */
-    { 2433, 2432, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1156, 0 }, /* 1156 smallOutline_03_glow_001.png */
-    { 2435, 2434, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1157, 0 }, /* 1157 smallOutline_04_glow_001.png */
-    { 2437, 2436, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1158 smallOutline_05_glow_001.png */
+    { 2429, 129, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1154, 0 }, /* 1154 smallOutline_01_glow_001.png */
+    { 2431, 130, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1155, 0 }, /* 1155 smallOutline_02_glow_001.png */
+    { 2433, 131, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1156, 0 }, /* 1156 smallOutline_03_glow_001.png */
+    { 2435, 132, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1157, 0 }, /* 1157 smallOutline_04_glow_001.png */
+    { 2437, 35, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1158 smallOutline_05_glow_001.png */
     { 2439, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1159, NULL, 1012 }, /* 1159 block009b_08_001.png */
     { 2441, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1160, NULL, 1012 }, /* 1160 block009b_09_001.png */
     { 2443, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1161, NULL, 1012 }, /* 1161 block009b_10_001.png */
@@ -455,15 +455,15 @@
     { 2495, -1, 0.00, -0.00, 5, 10, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1199 block006_slope_02_color_001.png */
     { 2497, -1, 0.00, -0.00, 5, 10, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1200 block006_slope_square_01_color_001.png */
     { 2499, -1, 0.00, -0.00, 5, 10, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1201 block006_slope_square_02_color_001.png */
-    { 2501, 2500, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1202, 0 }, /* 1202 blockOutlineThick_01_glow_001.png */
-    { 2503, 2502, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1203, 0 }, /* 1203 blockOutlineThick_02_glow_001.png */
-    { 2505, 2504, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1204, 0 }, /* 1204 blockOutlineThick_03_glow_001.png */
-    { 2507, 2506, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1205 blockOutlineThick_04_glow_001.png */
-    { 2509, 2508, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1206 blockOutlineThick_05_glow_001.png */
-    { 2511, 2510, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1207 blockOutlineThick_06_glow_001.png */
-    { 2513, 2512, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1208, 0 }, /* 1208 blockOutlineThick_07_glow_001.png */
-    { 2515, 2514, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1209, 0 }, /* 1209 blockOutlineThick_08_glow_001.png */
-    { 2517, 2516, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1210, 0 }, /* 1210 blockOutlineThick_09_glow_001.png */
+    { 2501, 12, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1202, 0 }, /* 1202 blockOutlineThick_01_glow_001.png */
+    { 2503, 13, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1203, 0 }, /* 1203 blockOutlineThick_02_glow_001.png */
+    { 2505, 14, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1204, 0 }, /* 1204 blockOutlineThick_03_glow_001.png */
+    { 2507, 16, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1205 blockOutlineThick_04_glow_001.png */
+    { 2509, 17, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1206 blockOutlineThick_05_glow_001.png */
+    { 2511, 18, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1207 blockOutlineThick_06_glow_001.png */
+    { 2513, 19, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1208, 0 }, /* 1208 blockOutlineThick_07_glow_001.png */
+    { 2515, -1, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1209, 0 }, /* 1209 blockOutlineThick_08_glow_001.png */
+    { 2517, 15, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1210, 0 }, /* 1210 blockOutlineThick_09_glow_001.png */
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL }, /* 1211 - */
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL }, /* 1212 - */
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL }, /* 1213 - */
@@ -473,14 +473,14 @@
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL }, /* 1217 - */
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL }, /* 1218 - */
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL }, /* 1219 - */
-    { 2519, 2518, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1220, 0 }, /* 1220 blockOutlineThickb_01_glow_001.png */
-    { 2521, 2520, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1221, 0 }, /* 1221 blockOutlineThickb_02_glow_001.png */
-    { 2523, 2522, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1222, 0 }, /* 1222 blockOutlineThickb_03_glow_001.png */
-    { 2525, 2524, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1223 blockOutlineThickb_04_glow_001.png */
-    { 2527, 2526, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1224 blockOutlineThickb_05_glow_001.png */
-    { 2529, 2528, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1225 blockOutlineThickb_06_glow_001.png */
-    { 2531, 2530, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1226, 0 }, /* 1226 blockOutlineThickb_08_glow_001.png */
-    { 2533, 2532, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1227, 0 }, /* 1227 blockOutlineThickb_09_glow_001.png */
+    { 2519, 20, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1220, 0 }, /* 1220 blockOutlineThickb_01_glow_001.png */
+    { 2521, 21, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1221, 0 }, /* 1221 blockOutlineThickb_02_glow_001.png */
+    { 2523, 22, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1222, 0 }, /* 1222 blockOutlineThickb_03_glow_001.png */
+    { 2525, 24, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1223 blockOutlineThickb_04_glow_001.png */
+    { 2527, 25, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1224 blockOutlineThickb_05_glow_001.png */
+    { 2529, 26, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1225 blockOutlineThickb_06_glow_001.png */
+    { 2531, 27, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1226, 0 }, /* 1226 blockOutlineThickb_08_glow_001.png */
+    { 2533, -1, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1227, 0 }, /* 1227 blockOutlineThickb_09_glow_001.png */
     { 2534, -1, 0.00, -0.00, 3, 9, 1007, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1228 d_waveBG_001.png */
     { 2535, -1, 0.00, -0.00, 1, -7, 1011, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1229 block010_10_001.png */
     { 2536, -1, 0.00, -0.00, 1, -7, 1011, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1230 block010_11_001.png */
@@ -513,12 +513,12 @@
     { 2574, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1257, NULL, 1012 }, /* 1257 block009d_slope_02_001.png */
     { 2576, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1258, NULL, 1012 }, /* 1258 block009d_slope_01_002.png */
     { 2578, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1259, NULL, 1012 }, /* 1259 block009d_slope_02_002.png */
-    { 2580, 2579, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1260, 0 }, /* 1260 square_02_alt_glow_001.png */
-    { 2582, 2581, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1261 blockOutlineOuter1_01_glow_001.png */
-    { 2501, 2500, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1262, 0 }, /* 1262 blockOutlineThick_01_glow_001.png */
-    { 2584, 2583, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1263 blockOutlineOuter2_01_glow_001.png */
-    { 2519, 2518, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1264, 0 }, /* 1264 blockOutlineThickb_01_glow_001.png */
-    { 2586, 2585, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1265 blockOutlineOuter3_01_glow_001.png */
+    { 2580, 30, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1260, 0 }, /* 1260 square_02_alt_glow_001.png */
+    { 2582, 9, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1261 blockOutlineOuter1_01_glow_001.png */
+    { 2501, 12, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1262, 0 }, /* 1262 blockOutlineThick_01_glow_001.png */
+    { 2584, 10, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1263 blockOutlineOuter2_01_glow_001.png */
+    { 2519, 20, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1264, 0 }, /* 1264 blockOutlineThickb_01_glow_001.png */
+    { 2586, 11, 0.00, -0.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1265 blockOutlineOuter3_01_glow_001.png */
     { 2588, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1266, NULL, 1012 }, /* 1266 block009_07_001.png */
     { 2590, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1267, NULL, 1012 }, /* 1267 block009_08_001.png */
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL }, /* 1268 edit_eSpawnBtn_001.png */

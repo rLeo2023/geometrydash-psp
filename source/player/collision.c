@@ -21,6 +21,7 @@
 
 #ifdef __PSP__
 #include "triggers_v2.h"
+#include "color_channels.h"
 #include "menus/settings.h"
 #include "../psp/src/psp_port.h"
 // a hitbox at the object's size (2.0 key 32)
@@ -42,6 +43,10 @@ const float jump_heights_table[SPEED_COUNT][JUMP_TYPES_COUNT][GAMEMODE_COUNT][2]
     /* BLUE ORB   */ {{-229.392, -183.519}, {-229.392, -183.519}, {-160.574397, -128.463298}, {-229.392, -183.519}, {0, 0} },
     /* PINK PAD   */ {{561.6,    449.28},   {302.4,    241.92},   {362.88001,   290.30401},   {345.6,    276.4},    {0, 0} },
     /* PINK ORB   */ {{412.884,  330.318},  {212.166,  169.776},  {309.090595,  247.287596},  {240.84,   192.672},  {0, 0} },
+#ifdef __PSP__
+    /* RED ORB    */ {{791.4024, 633.12192},{573.48,   642.2976}, {537.92423,   430.33939},   {584.9496, 623.94624},{0, 0} },
+    /* RED PAD    */ {{1080,     864},      {544.32,   656.64},   {648,         518.4},       {518.4,    677.376},  {0, 0} },
+#endif
     },
     { // NORMAL
     /* YELLOW PAD */ {{864,      691.2},    {432,      508.248},  {518.4,       414.72002},   {432,      691.2},    {0, 0} },
@@ -50,6 +55,10 @@ const float jump_heights_table[SPEED_COUNT][JUMP_TYPES_COUNT][GAMEMODE_COUNT][2]
     /* BLUE ORB   */ {{-241.488, -193.185}, {-241.488, -193.18},  {-169.04160,  -135.2295},   {-241.488, -193.185}, {0, 0} },
     /* PINK PAD   */ {{561.6,    449.28},   {302.4,    241.92},   {362.88001,   290.30401},   {345.6,    276.4},    {0, 0} },
     /* PINK ORB   */ {{434.7,    347.76},   {223.398,  178.686},  {325.42019,   260.3286},    {258.984,  207.198},  {0, 0} },
+#ifdef __PSP__
+    /* RED ORB    */ {{833.1336, 666.50688},{603.72,   676.1664}, {566.28935,   453.03147},   {615.7944, 656.84736},{0, 0} },
+    /* RED PAD    */ {{1080,     864},      {544.32,   656.64},   {648,         518.4},       {518.4,    677.376},  {0, 0} },
+#endif
     },
     { // FAST
     /* YELLOW PAD */ {{864,      691.2},    {432,      508.248},  {518.4,       414.72002},   {432,      691.2},    {0, 0} },
@@ -58,6 +67,10 @@ const float jump_heights_table[SPEED_COUNT][JUMP_TYPES_COUNT][GAMEMODE_COUNT][2]
     /* BLUE ORB   */ {{-246.672, -197.343}, {-246.672, -197.343}, {-172.6704,   -138.1401},   {-246.672, -197.343}, {0, 0} },
     /* PINK PAD   */ {{561.6,    449.28},   {302.4,    241.92},   {362.88001,   290.30401},   {345.6,    276.4},    {0, 0} },
     /* PINK ORB   */ {{443.988,  355.212},  {228.15,   182.52},   {332.37539,   265.923},     {258.984,  207.198},  {0, 0} },
+#ifdef __PSP__
+    /* RED ORB    */ {{851.0184, 680.81472},{616.68,   690.6816}, {578.44583,   462.75666},   {629.0136, 670.94784},{0, 0} },
+    /* RED PAD    */ {{1080,     864},      {544.32,   656.64},   {648,         518.4},       {518.4,    677.376},  {0, 0} },
+#endif
     },
     { // FASTER
     /* YELLOW PAD */ {{864,      691.2},    {432,      508.248},  {518.4,       414.72002},   {432,      691.2},    {0, 0} },
@@ -66,9 +79,51 @@ const float jump_heights_table[SPEED_COUNT][JUMP_TYPES_COUNT][GAMEMODE_COUNT][2]
     /* BLUE ORB   */ {{-242.568, -194.049}, {-242.568, -194.049}, {-169.7976,   -135.8343},   {-242.568, -194.049}, {0, 0} },
     /* PINK PAD   */ {{561.6,    449.28},   {302.4,    241.92},   {362.88001,   290.30401},   {345.6,    276.4},    {0, 0} },
     /* PINK ORB   */ {{436.644,  349.272},  {224.37,   179.496},  {326.85659,   261.5004},    {254.718,  203.742},  {0, 0} },
+#ifdef __PSP__
+    /* RED ORB    */ {{836.8596, 669.48768},{606.42,   679.1904}, {568.82195,   455.05755},   {618.5484, 659.78496},{0, 0} },
+    /* RED PAD    */ {{1080,     864},      {544.32,   656.64},   {648,         518.4},       {518.4,    677.376},  {0, 0} },
+#endif
     }
 };
 
+#ifdef __PSP__
+// GD 2.1's spider is its own gamemode with lighter jump tables (the port's
+// spider is the cube, so it would otherwise take the cube's stronger throws:
+// this is gd3ds-2.1's spider column, jump types in the port's enum order)
+const float spider_jump_heights[SPEED_COUNT][JUMP_TYPES_COUNT][2] = {
+    { // SLOW
+    /* YELLOW PAD */ {518.4, 414.72},  /* YELLOW ORB */ {401.436, 321.149},
+    /* BLUE PAD   */ {-207.36, -165.888}, /* BLUE ORB */ {-160.574, -128.463},
+    /* PINK PAD   */ {362.88, 290.304}, /* PINK ORB   */ {289.019, 231.223},
+    /* RED ORB    */ {537.924, 430.339}, /* RED PAD   */ {648, 518.4},
+    },
+    { // NORMAL
+    /* YELLOW PAD */ {518.4, 414.72},  /* YELLOW ORB */ {422.604, 338.083},
+    /* BLUE PAD   */ {-207.36, -165.888}, /* BLUE ORB */ {-169.042, -135.23},
+    /* PINK PAD   */ {362.88, 290.304}, /* PINK ORB   */ {304.29, 243.432},
+    /* RED ORB    */ {566.289, 453.031}, /* RED PAD   */ {648, 518.4},
+    },
+    { // FAST
+    /* YELLOW PAD */ {518.4, 414.72},  /* YELLOW ORB */ {431.676, 345.3408},
+    /* BLUE PAD   */ {-207.36, -165.888}, /* BLUE ORB */ {-172.67, -138.14},
+    /* PINK PAD   */ {362.88, 290.304}, /* PINK ORB   */ {310.792, 248.648},
+    /* RED ORB    */ {578.446, 462.75667}, /* RED PAD  */ {648, 518.4},
+    },
+    { // FASTER
+    /* YELLOW PAD */ {518.4, 414.72},  /* YELLOW ORB */ {424.494, 339.595},
+    /* BLUE PAD   */ {-207.36, -165.888}, /* BLUE ORB */ {-169.798, -135.834},
+    /* PINK PAD   */ {362.88, 290.304}, /* PINK ORB   */ {305.651, 244.49},
+    /* RED ORB    */ {568.822, 455.058}, /* RED PAD   */ {648, 518.4},
+    }
+};
+
+// the jump velocity a pad/orb gives, on the spider's own table when it is one
+static inline float jump_vel(Player *player, int jump_type) {
+    if (player->spider && player->gamemode == GAMEMODE_PLAYER)
+        return spider_jump_heights[state.speed][jump_type][player->mini];
+    return jump_heights_table[state.speed][jump_type][player->gamemode][player->mini];
+}
+#endif
 const int dual_gamemode_heights[GAMEMODE_COUNT] = {
     9,  // Cube
     10, // Ship
@@ -388,7 +443,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
         case YELLOW_PAD:
             if (!GET_ACTIVATED(obj)) {
                 MotionTrail_ResumeStroke(trail);
-                player->vel_y = jump_heights_table[state.speed][JUMP_YELLOW_PAD][player->gamemode][player->mini];
+                player->vel_y = jump_vel(player, JUMP_YELLOW_PAD);
                 player->on_ground = false;
                 player->inverse_rotation = false;
                 player->left_ground = true;
@@ -405,7 +460,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
         case PINK_PAD:
             if (!GET_ACTIVATED(obj)) {
                 MotionTrail_ResumeStroke(trail);
-                player->vel_y = jump_heights_table[state.speed][JUMP_PINK_PAD][player->gamemode][player->mini];
+                player->vel_y = jump_vel(player, JUMP_PINK_PAD);
                 player->on_ground = false;
                 player->inverse_rotation = false;
                 player->left_ground = true;
@@ -419,6 +474,29 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 }
             }
             break;
+#ifdef __PSP__
+        case RED_PAD:
+            // GD 2.1: a stronger jump than the yellow pad
+            if (!GET_ACTIVATED(obj)) {
+                MotionTrail_ResumeStroke(trail);
+                player->vel_y = jump_vel(player, JUMP_RED_PAD);
+                player->on_ground = false;
+                player->inverse_rotation = false;
+                player->left_ground = true;
+                player->jumped = true;
+                if (player->robot && player->gamemode == GAMEMODE_PLAYER) { player->robot_anim = ROBOT_ANIM_JUMP_START; player->robot_anim_t = 0; }
+                if (player->spider && player->gamemode == GAMEMODE_PLAYER) player->spider_anim = SPIDER_ANIM_FALL;
+                SET_ACTIVATED(obj, true);
+                update_rotation_direction(player);
+                UseEffect *effect = add_use_effect(objects.x[obj], objects.y[obj], obj, &pad_use_effect, get_use_effect_array_ptr(GFX_TOP));
+                if (effect) {
+                    effect->def.colorR = 255 / 255.f;
+                    effect->def.colorG = 200 / 255.f;
+                    effect->def.colorB = 0;
+                }
+            }
+            break;
+#endif
         case BLUE_PAD:
             if (GET_ACTIVATED(obj)) player->gravObj_id = obj;
             else {
@@ -440,7 +518,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 player->gravObj_id = obj;
                 update_rotation_direction(player);
 
-                player->vel_y = jump_heights_table[state.speed][JUMP_BLUE_PAD][player->gamemode][player->mini];
+                player->vel_y = jump_vel(player, JUMP_BLUE_PAD);
                 player->upside_down ^= 1;
                 flip_other_player(state.current_player);
                 player->on_ground = false;
@@ -461,13 +539,16 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
             if (!GET_COLLIDED(obj)) add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_collide_effect, get_use_effect_array_ptr(GFX_TOP));
             if (!GET_ACTIVATED(obj) && (state.input.holdJump) && player->buffering_state == BUFFER_READY) {
                 MotionTrail_ResumeStroke(trail);
-                player->vel_y = jump_heights_table[state.speed][JUMP_YELLOW_ORB][player->gamemode][player->mini];
+                player->vel_y = jump_vel(player, JUMP_YELLOW_ORB);
 #ifdef __PSP__
                 // the robot's yellow orb jump is 0.9 of the cube's (wiidash's table)
                 if (player->robot && player->gamemode == GAMEMODE_PLAYER) {
                     player->vel_y *= 0.9f;
                     player->robot_boost = 0;
+                    player->robot_anim = ROBOT_ANIM_JUMP_START;
+                    player->robot_anim_t = 0;
                 }
+                if (player->spider && player->gamemode == GAMEMODE_PLAYER) { player->spider_anim = SPIDER_ANIM_JUMP; player->spider_anim_t = 0.f; }
 #endif
 
                 player->ball_rotation_speed = -BALL_SLOW_ROTATION;
@@ -495,7 +576,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
             if (!GET_COLLIDED(obj)) add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_collide_effect, get_use_effect_array_ptr(GFX_TOP));
             if (!GET_ACTIVATED(obj) && (state.input.holdJump) && player->buffering_state == BUFFER_READY) {
                 MotionTrail_ResumeStroke(trail);
-                player->vel_y = jump_heights_table[state.speed][JUMP_PINK_ORB][player->gamemode][player->mini];
+                player->vel_y = jump_vel(player, JUMP_PINK_ORB);
                 
                 player->ball_rotation_speed = -BALL_SLOW_ROTATION;
                 
@@ -505,6 +586,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 player->left_ground = true;
                 player->buffering_state = BUFFER_END;
                 update_rotation_direction(player);
+                if (player->spider && player->gamemode == GAMEMODE_PLAYER) { player->spider_anim = SPIDER_ANIM_JUMP; player->spider_anim_t = 0.f; }
 
                 state.current_data.jumps++;
 
@@ -529,7 +611,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 player->ceiling_inv_time = 0.5f;
 
                 player->upside_down ^= 1;
-                player->vel_y = jump_heights_table[state.speed][JUMP_YELLOW_ORB][player->gamemode][player->mini];
+                player->vel_y = jump_vel(player, JUMP_YELLOW_ORB);
                 if (player->gamemode == GAMEMODE_SHIP) player->vel_y *= 0.7f;
                 if (player->robot && player->gamemode == GAMEMODE_PLAYER) {
                     player->vel_y *= 0.9f;
@@ -537,6 +619,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                     player->robot_anim = ROBOT_ANIM_JUMP_START;
                     player->robot_anim_t = 0;
                 }
+                if (player->spider && player->gamemode == GAMEMODE_PLAYER) { player->spider_anim = SPIDER_ANIM_JUMP; player->spider_anim_t = 0.f; }
                 update_rotation_direction(player);
                 flip_other_player(state.current_player);
 
@@ -559,6 +642,134 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 SET_ACTIVATED(obj, true);
             }
             break;
+        case RED_ORB:
+            // GD 2.1: a jump between the yellow orb's and the pink's
+            if (!GET_COLLIDED(obj)) add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_collide_effect, get_use_effect_array_ptr(GFX_TOP));
+            if (!GET_ACTIVATED(obj) && (state.input.holdJump) && player->buffering_state == BUFFER_READY) {
+                MotionTrail_ResumeStroke(trail);
+                if (player->gamemode == GAMEMODE_DART) MotionTrail_AddWavePoint(wave_trail);
+                player->vel_y = jump_vel(player, JUMP_RED_ORB);
+                player->ball_rotation_speed = -BALL_SLOW_ROTATION;
+                player->on_ground = false;
+                player->on_ceiling = false;
+                player->inverse_rotation = false;
+                player->left_ground = true;
+                player->buffering_state = BUFFER_END;
+                player->jumped = true;
+                update_rotation_direction(player);
+                if (player->robot && player->gamemode == GAMEMODE_PLAYER) {
+                    player->robot_anim = ROBOT_ANIM_JUMP_START;
+                    player->robot_anim_t = 0;
+                }
+                if (player->spider && player->gamemode == GAMEMODE_PLAYER) { player->spider_anim = SPIDER_ANIM_JUMP; player->spider_anim_t = 0.f; }
+                state.current_data.jumps++;
+                UseEffect *effect = add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_use_effect, get_use_effect_array_ptr(GFX_TOP));
+                if (effect) {
+                    effect->def.colorR = 255 / 255.f;
+                    effect->def.colorG = 100 / 255.f;
+                    effect->def.colorB = 0;
+                }
+                player->last_orb_pressed = obj;
+                SET_ACTIVATED(obj, true);
+            }
+            break;
+        case BLACK_ORB:
+            // GD 2.1: a fixed downward speed, on the level's background color
+            if (!GET_COLLIDED(obj)) add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_collide_effect, get_use_effect_array_ptr(GFX_TOP));
+            if (!GET_ACTIVATED(obj) && (state.input.holdJump) && player->buffering_state == BUFFER_READY) {
+                MotionTrail_ResumeStroke(trail);
+                float black_vel = (player->gamemode == GAMEMODE_BIRD) ? -604.8f : (player_gamemode_is_flying(player) ? -756.f : -810.f);
+                player->vel_y = black_vel;
+                player->ball_rotation_speed = -BALL_SLOW_ROTATION;
+                player->on_ground = false;
+                player->on_ceiling = false;
+                player->inverse_rotation = false;
+                player->left_ground = true;
+                player->buffering_state = BUFFER_END;
+                player->jumped = true;
+                update_rotation_direction(player);
+                if (player->robot && player->gamemode == GAMEMODE_PLAYER) {
+                    player->robot_anim = ROBOT_ANIM_JUMP_START;
+                    player->robot_anim_t = 0;
+                }
+                state.current_data.jumps++;
+                UseEffect *effect = add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_use_effect, get_use_effect_array_ptr(GFX_TOP));
+                if (effect) {
+                    Color lc = channels[get_col_channel_index(CHANNEL_LBG_NOLERP)].color;
+                    effect->def.colorR = lc.r / 255.f;
+                    effect->def.colorG = lc.g / 255.f;
+                    effect->def.colorB = lc.b / 255.f;
+                }
+                player->last_orb_pressed = obj;
+                SET_ACTIVATED(obj, true);
+            }
+            break;
+        case DASH_ORB:
+            if (!GET_COLLIDED(obj)) add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_collide_effect, get_use_effect_array_ptr(GFX_TOP));
+            if (!GET_ACTIVATED(obj) && (state.input.holdJump) && player->buffering_state == BUFFER_READY && !player->dashing) {
+                if (player->gamemode != GAMEMODE_DART) MotionTrail_StopStroke(trail);
+                player->on_ground = false;
+                player->on_ceiling = false;
+                player->inverse_rotation = false;
+                player->left_ground = true;
+                player->buffering_state = BUFFER_END;
+                player->dashing = true;
+                player->dash_angle = dash_orb_angle(obj);
+                player->dash_slope = sinf(DegToRad(player->dash_angle)) / fabsf(cosf(DegToRad(player->dash_angle)));
+                player->rotation = -player->dash_angle;
+                player->vel_y = 0;
+                player->dash_fire_timer = 0.f;
+                player->flash_active = true;
+                player->flash_timer = 0.f;
+                player->flash_duration = 0.2f;
+                player->flash_delay = 0.1f;
+                UseEffect *effect = add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_use_effect, get_use_effect_array_ptr(GFX_TOP));
+                if (effect) {
+                    effect->def.colorR = 0;
+                    effect->def.colorG = 255 / 255.f;
+                    effect->def.colorB = 0;
+                }
+                player->last_orb_pressed = obj;
+                SET_ACTIVATED(obj, true);
+            }
+            break;
+        case GRAVITY_DASH_ORB:
+            if (!GET_COLLIDED(obj)) add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_collide_effect, get_use_effect_array_ptr(GFX_TOP));
+            if (!GET_ACTIVATED(obj) && (state.input.holdJump) && player->buffering_state == BUFFER_READY && !player->dashing) {
+                player->ceiling_inv_time = CEILING_INVUL_TIME;
+                if (player->gamemode != GAMEMODE_PLAYER_BALL) MotionTrail_ResumeStroke(trail);
+                if (player->gamemode == GAMEMODE_DART) MotionTrail_AddWavePoint(wave_trail);
+                player->vel_y /= -2;
+                player->upside_down ^= 1;
+                update_rotation_direction(player);
+                player->on_ground = false;
+                player->on_ceiling = false;
+                player->inverse_rotation = false;
+                player->left_ground = true;
+                player->buffering_state = BUFFER_END;
+                if (player->gamemode == GAMEMODE_BIRD) player->rotation = 0;
+                else player->snap_rotation = true;
+                flip_other_player(state.current_player);
+                player->dashing = true;
+                player->dash_angle = dash_orb_angle(obj);
+                player->dash_slope = sinf(DegToRad(player->dash_angle)) / fabsf(cosf(DegToRad(player->dash_angle)));
+                player->rotation = -player->dash_angle;
+                player->vel_y = 0;
+                player->dash_fire_timer = 0.f;
+                player->flash_active = true;
+                player->flash_timer = 0.f;
+                player->flash_duration = 0.2f;
+                player->flash_delay = 0.1f;
+                UseEffect *effect = add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_use_effect, get_use_effect_array_ptr(GFX_TOP));
+                if (effect) {
+                    effect->def.colorR = 255 / 255.f;
+                    effect->def.colorG = 0;
+                    effect->def.colorB = 255 / 255.f;
+                }
+                player->last_orb_pressed = obj;
+                SET_ACTIVATED(obj, true);
+            }
+            break;
 #endif
         case BLUE_ORB:
             if (!GET_COLLIDED(obj)) add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_collide_effect, get_use_effect_array_ptr(GFX_TOP));
@@ -568,7 +779,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 player->gravObj_id = obj;
                 update_rotation_direction(player);
                 
-                player->vel_y = jump_heights_table[state.speed][JUMP_BLUE_ORB][player->gamemode][player->mini];
+                player->vel_y = jump_vel(player, JUMP_BLUE_ORB);
                 player->upside_down ^= 1;
 
                 flip_other_player(state.current_player);
@@ -583,6 +794,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 player->left_ground = true;
                 player->buffering_state = BUFFER_END;
                 player->ceiling_inv_time = CEILING_INVUL_TIME;
+                if (player->spider && player->gamemode == GAMEMODE_PLAYER) { player->spider_anim = SPIDER_ANIM_JUMP; player->spider_anim_t = 0.f; }
                 
                 UseEffect *effect = add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_use_effect, get_use_effect_array_ptr(GFX_TOP));
                 if (effect) {
@@ -861,6 +1073,51 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 SET_ACTIVATED(obj, true);
             }
             break;
+#ifdef __PSP__
+        case SPIDER_PORTAL:
+            if (!GET_ACTIVATED(obj)) {
+                // as gd3ds-2.1: the spider's 270-unit tall field, centered on it
+                state.ground_y = fmaxf(0, ip1_ceilf((objects.y[obj] - ((270.f + 60.f) / 2.f)) / 30.f)) * 30;
+                state.ceiling_y = state.ground_y + 270.f;
+                set_intended_ceiling();
+
+                if (player->spider == false || player->gamemode != GAMEMODE_PLAYER) {
+                    if (player->gamemode != GAMEMODE_PLAYER_BALL && player->gamemode != GAMEMODE_PLAYER) {
+                        player->vel_y /= 2;
+                    }
+                    if (player->gamemode == GAMEMODE_DART) player->vel_y *= 0.9f;
+
+                    player->ceiling_inv_time = CEILING_INVUL_TIME;
+                    player->snap_rotation = true;
+                    player->inverse_rotation = false;
+
+                    set_gamemode(player, GAMEMODE_PLAYER);
+                    player->spider = true;
+                    player->spider_anim = SPIDER_ANIM_RUN;
+                    player->spider_anim_t = 0;
+                    player->spider_scale_active = false;
+                    set_hitbox_size(player, GAMEMODE_PLAYER); // the spider's 27 units
+
+                    set_checkpoint_timer(0);
+                    flip_other_player(state.current_player ^ 1);
+                    update_rotation_direction(player);
+
+                    UseEffect *effect = add_use_effect(objects.x[obj], objects.y[obj], obj, &portal_use_effect, get_use_effect_array_ptr(GFX_TOP));
+                    if (effect) {
+                        effect->def.colorR = 255 / 255.f;
+                        effect->def.colorG = 50 / 255.f;
+                        effect->def.colorB = 50 / 255.f;
+                    }
+                }
+
+                if (state.dual) {
+                    set_dual_bounds();
+                }
+
+                SET_ACTIVATED(obj, true);
+            }
+            break;
+#endif
 #ifdef __PSP__
         case BLUE_TP_PORTAL:
             // GD 2.0 teleport: done once everything else this step touches has
@@ -1156,6 +1413,46 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
             }
             break;
 
+#ifdef __PSP__
+        // GD 2.1's invisible modifier blocks
+        case S_MODIFIERBLOCK:
+            if (player->dashing) {
+                stop_dashing(player);
+                player->holding_jump_cancelled = true;
+            }
+            break;
+        case D_MODIFIERBLOCK:
+            player->allow_dart_slide = true;
+            break;
+        case J_MODIFIERBLOCK:
+            if (player->last_orb_pressed >= 0) player->holding_jump_cancelled = true;
+            break;
+        case H_MODIFIERBLOCK:
+            player->allow_head_hit = true;
+            break;
+
+        // GD 2.1's collectables: a small coin / heart / potion / skull, taken
+        // with the pickup burst and then gone
+        case SMALL_COIN:
+        case HEART_COLLECTABLE:
+        case POTION_COLLECTABLE:
+        case SKULL_COLLECTABLE:
+            if (!GET_ACTIVATED(obj)) {
+                SET_ACTIVATED(obj, true);
+                trig2_item_take(obj);
+                const GameObject *go = &game_objects[objects.id[obj]];
+                int detail_tex = go->child_count > 0 ? go->children[0].texture : -1;
+                float dx = go->child_count > 0 ? go->children[0].x : 0.f;
+                float dy = go->child_count > 0 ? go->children[0].y : 0.f;
+                collectable_effect_spawn(objects.x[obj], objects.y[obj],
+                                         go->texture, detail_tex,
+                                         objects.col_channel[obj], objects.detail_col_channel[obj],
+                                         dx, dy, OBJ_SCALE(obj), OBJ_SCALE(obj),
+                                         objects.flippedH[obj], objects.flippedV[obj]);
+                objects.toggled[obj] = true;
+            }
+            break;
+#endif
     }
     if (!GET_COLLIDED(obj)) SET_HITBOX_COUNTER(obj, GET_HITBOX_COUNTER(obj) + 1); 
 }

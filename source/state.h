@@ -149,7 +149,14 @@ typedef struct {
 
     bool end_wall_anim_playing;
     bool completion_shake;
-    
+
+    // screen shake (shake trigger 1520 / death shake)
+    bool shake_active;
+    float shake_timer;
+    float shake_strength;
+    float shake_cam_x;
+    float shake_cam_y;
+
     bool noclip;
     int hitbox_display;
     bool dual;
@@ -203,6 +210,7 @@ extern bool noclip_would_die;
 
 void set_intended_ceiling();
 void set_gamemode(Player *player, int gamemode);
+void set_hitbox_size(Player *player, int gamemode);
 void set_mini(Player *player, bool mini);
 void first_load_init_variables();
 void init_variables();
@@ -220,6 +228,9 @@ void clear_respawn_effect();
 
 void init_player(Player *player);
 void init_state();
+void init_shake();
+void start_shake(float duration, float strength);
+void handle_shake(float delta);
 void init_trails(int trail);
 void init_wave_trails();
 

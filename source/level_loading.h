@@ -117,6 +117,7 @@ typedef struct {
     int initial_gamemode;
 #ifdef __PSP__
     bool initial_robot;
+    bool initial_spider;
 #endif
     bool initial_mini;
     unsigned char initial_speed;
@@ -131,11 +132,11 @@ extern LoadedLevelInfo level_info;
 
 extern const char *default_name;
 
-// GD 2.0 added backgrounds 8-13 (the images are in wiidash, halved here)
-#define BG_COUNT 13
-// grounds 8-11 come in two layers: the top strip (ground_0N) and the fill
+// GD 2.0 added backgrounds 8-13, 2.1 added 14-20 (images are in gfx/back_and_grounds)
+#define BG_COUNT 20
+// grounds 8-17 come in two layers: the top strip (ground_0N) and the fill
 // under it (ground_0N_2), already here, just never used
-#define G_COUNT 11
+#define G_COUNT 17
 // the ground line (kA17): 1.9's and the two 2.0 added
 #define GROUND_LINES 3
 
@@ -155,6 +156,9 @@ Section *get_section(int x, int y);
 Section *get_or_create_section(int x, int y);
 bool obj_has_main(const GameObject *obj);
 bool obj_has_detail(const GameObject *obj);
+#ifdef __PSP__
+int get_color_type(const GameObject *obj, int col_type);
+#endif
 
 // called for every object on screen, every frame, and by the collisions at
 // 240 Hz: a call across files cost more than the two compares it does

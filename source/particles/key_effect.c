@@ -15,6 +15,7 @@ typedef struct {
     float elapsed;
     float opacity;
     float scale_x, scale_y;
+    float detail_x, detail_y;
 
     int base_tex;
     int detail_tex;
@@ -51,6 +52,8 @@ void key_effect_spawn(float x, float y, int base_tex, int detail_tex,
         e->opacity = 1.0f;
         e->scale_x = scale_x * (flip_x ? -1.0f : 1.0f);
         e->scale_y = scale_y * (flip_y ? -1.0f : 1.0f);
+        e->detail_x = 0.f;
+        e->detail_y = KEY_DETAIL_UP_PX_WORLD;
         e->base_tex = base_tex;
         e->detail_tex = detail_tex;
         e->main_channel = main_channel;
@@ -111,8 +114,30 @@ void draw_key_effect() {
 
         float px = get_mirror_x(calc_x, state.mirror_factor) + KEY_EFFECT_DRAW_OFFSET;
         float py = calc_y + KEY_EFFECT_DRAW_OFFSET;
+        float dpx = px + e->detail_x * e->scale_x * state.mirror_mult;
+        float dpy = py - e->detail_y * e->scale_y;
 
         draw_key_layer(e->base_tex, px, py, e->main_channel, e->opacity, e->scale_x, e->scale_y);
-        draw_key_layer(e->detail_tex, px, py - KEY_DETAIL_UP_PX_WORLD * e->scale_y, e->detail_channel, e->opacity, e->scale_x, e->scale_y);
+        draw_key_layer(e->detail_tex, dpx, dpy, e->detail_channel, e->opacity, e->scale_x, e->scale_y);
+    }
+}
+
+// GD 2.1's collectable pickup (small coins, hearts, potions, skulls): the same
+// burst as the key, but the detail part sits where the object puts it
+void collectable_effect_spawn(float x, float y, int base_tex, int detail_tex,
+                              int main_channel, int detail_channel,
+                              float detail_x, float detail_y,
+                              float scale_x, float scale_y,
+                              unsigned char flip_x, unsigned char flip_y) {
+    key_effect_spawn(x, y, base_tex, detail_tex, main_channel, detail_channel,
+                     scale_x, scale_y, flip_x, flip_y);
+    // the just-spawned slot is the last one set active; patch its detail offset
+    for (int i = KEY_EFFECT_POOL_SIZE - 1; i >= 0; i--) {
+        KeyCollectEffect *e = &key_effects[i];
+        if (e->active && e->base_tex == base_tex && e->detail_tex == detail_tex) {
+            e->detail_x = detail_x;
+            e->detail_y = detail_y;
+            break;
+        }
     }
 }

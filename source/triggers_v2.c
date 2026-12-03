@@ -27,6 +27,7 @@ checkpoint) puts everything where it was. How these behave follows OpenGD
 
 #include "triggers_v2.h"
 #include "color.h"
+#include "color_channels.h"
 #include "level_loading.h"
 #include "main.h"
 #include "objects.h"
@@ -44,6 +45,51 @@ checkpoint) puts everything where it was. How these behave follows OpenGD
 #define TRIG_ALPHA  1007
 #define TRIG_TOGGLE 1049
 #define TRIG_SPAWN  1268
+#define TRIG_ROTATE 1346
+// GD 2.1 item counts (the collectables' counter)
+#define TRIG_COUNT          1611
+#define TRIG_INSTANT_COUNT  1811
+
+#define MAX_ITEM_COUNTS 32
+typedef struct { int id, value; } ItemCount;
+static ItemCount item_counts[MAX_ITEM_COUNTS];
+static int item_count_n;
+
+static int get_item_count(int id) {
+    for (int i = 0; i < item_count_n; i++) if (item_counts[i].id == id) return item_counts[i].value;
+    return 0;
+}
+void item_count_add(int id, int delta) {
+    if (id < 0 || id > 9999) return;
+    for (int i = 0; i < item_count_n; i++) if (item_counts[i].id == id) { item_counts[i].value += delta; return; }
+    if (item_count_n < MAX_ITEM_COUNTS) { item_counts[item_count_n].id = id; item_counts[item_count_n].value = delta; item_count_n++; }
+}
+void item_counts_reset(void) { item_count_n = 0; }
+
+// collectables' item id (key 80) and sub-count (78), by object
+static int *pickup_item;
+static u8 *pickup_sub;
+static void ensure_pickup_arrays(int n) {
+    static int cap;
+    if (cap >= n && pickup_item) return;
+    cap = n + 64;
+    free(pickup_item); free(pickup_sub);
+    pickup_item = malloc(sizeof(int) * cap);
+    pickup_sub = calloc(cap, sizeof(u8));
+    for (int i = 0; pickup_item && i < cap; i++) pickup_item[i] = -1;
+}
+// a collectable was taken: count its item (a sub-count takes one away)
+void trig2_item_take(int obj) {
+    if (!pickup_item || obj < 0 || pickup_item[obj] < 0) return;
+    item_count_add(pickup_item[obj], pickup_sub[obj] ? -1 : 1);
+}
+
+// a GD 2.1 counter label's text: its item's count, as a string
+const char *item_count_text(int item_id) {
+    static char buf[16];
+    snprintf(buf, sizeof(buf), "%d", get_item_count(item_id));
+    return buf;
+}
 
 void run_trigger(int obj);                          // color_channels.c
 void move_object_section(int obj, float old_x, float old_y); // level_loading.c
@@ -65,6 +111,17 @@ typedef struct {
     float spawn_delay;   // 63
     float h, s, v;       // 49
     int copied;          // 50
+    // GD 2.1 item counts
+    int item_id;         // 80
+    int target_count;    // 77
+    u8 count_mode;       // 88 (instant: 0 equal, 1 larger, 2 smaller)
+    bool count_multi;    // 104
+    bool count_prev_set;
+    int count_prev;      // the count the last frame (edged detection)
+    // rotate trigger
+    int center_group;    // 71
+    float rotate_deg;    // 68 + 69*360
+    bool rotate_lock;    // 70/lock object rotation
 } Trig;
 
 typedef struct {
@@ -99,12 +156,27 @@ typedef struct {
     float fade_in, hold, fade_out, t;
 } Pulse;
 
+#define MAX_ROTATES 64
+typedef struct {
+    bool active;
+    u16 group;
+    u16 center_group;
+    int center_obj;      // resolved: single object in center group, or -1
+    bool lock_rotation;  // don't rotate objects' own angle
+    u8 easing;
+    float rate;
+    float total_deg;
+    float dur, t, applied_deg;
+} Rotate;
+
 typedef struct {
     int max_group;      // the level's highest
     Group groups[MAX_GROUP];
     Move moves[MAX_MOVES];
     Spawn spawns[MAX_SPAWNS];
     Pulse pulses[MAX_PULSES];
+    Rotate rotates[MAX_ROTATES];
+    int npulses;        // active pulses are kept contiguous in activation order
     float player_x, player_y; // last frame's, for the moves that follow it
 } State;
 
@@ -148,7 +220,8 @@ static void ensure_arrays(void) {
 }
 
 static bool is_v2_trigger(int id) {
-    return id == TRIG_MOVE || id == TRIG_PULSE || id == TRIG_ALPHA || id == TRIG_TOGGLE || id == TRIG_SPAWN;
+    return id == TRIG_MOVE || id == TRIG_PULSE || id == TRIG_ALPHA || id == TRIG_TOGGLE || id == TRIG_SPAWN
+        || id == TRIG_COUNT || id == TRIG_INSTANT_COUNT || id == TRIG_ROTATE;
 }
 
 // color triggers: run by color_channels.c, their 2.0 opacity and copy from here
@@ -214,6 +287,14 @@ void trig2_parse_object(int obj, char **tokens, int count) {
             continue;
         }
         if (key == 62) spawn_only = atoi(v) != 0;
+        // a collectable's item id (80) and sub-count (78): counted when taken
+        if (key == 80 || key == 78) {
+            ensure_pickup_arrays(nobjs);
+            if (pickup_item) {
+                if (key == 80) pickup_item[obj] = atoi(v);
+                else if (atoi(v)) pickup_sub[obj] = 1;
+            }
+        }
         if (key == 32 && trig2_obj_scale) {
             // its size: drawn and collides that big
             float sc = atof(v);
@@ -265,6 +346,16 @@ void trig2_parse_object(int obj, char **tokens, int count) {
             case 63: t->spawn_delay = atof(v); break;
             case 65: t->main_only = atoi(v) != 0; break;
             case 66: t->detail_only = atoi(v) != 0; break;
+            // GD 2.1 item counts
+            case 80: t->item_id = atoi(v); break;
+            case 77: t->target_count = atoi(v); break;
+            case 88: t->count_mode = (u8)atoi(v); break;
+            case 104: t->count_multi = atoi(v) != 0; break;
+            // rotate trigger
+            case 68: t->rotate_deg = atof(v); break;
+            case 69: t->rotate_deg += (float)atoi(v) * 360.f; break; // times360
+            case 70: t->rotate_lock = atoi(v) != 0; break; // lock object rotation
+            case 71: t->center_group = (u16)atoi(v); break;
             case 49: {
                 // "hue a saturation a value a s_add a v_add"
                 float f[5] = { 0, 1, 1, 0, 0 };
@@ -371,6 +462,8 @@ void trig2_reset(void) {
     st.player_y = state.player.y;
     npulsed = 0;
     group_pulses = 0;
+    item_counts_reset();
+    if (trigs) for (int i = 0; i < ntrigs; i++) trigs[i].count_prev_set = false;
     place_objects();
 }
 
@@ -384,6 +477,41 @@ static void move_group(int g, float dx, float dy) {
         float ox = objects.x[o], oy = objects.y[o];
         objects.x[o] += dx;
         objects.y[o] += dy;
+        move_object_section(o, ox, oy);
+    }
+}
+
+// rotate a group's objects around (cx,cy) by ddeg degrees.
+// GD 2.1: position rotates by -angleDelta (screen coords), sprite rotation by +angleDelta.
+static void rotate_group(int g, float cx, float cy, float ddeg, bool lock_rotation) {
+    if (!ddeg || g <= 0 || g >= MAX_GROUP || !gm_data) return;
+    float rad = -ddeg * (3.14159265f / 180.f);
+    float c = cosf(rad), s = sinf(rad);
+    for (int i = gm_start[g]; i < gm_start[g + 1]; i++) {
+        int o = gm_data[i];
+        if (is_trigger_obj(o)) continue;
+        float ox = objects.x[o], oy = objects.y[o];
+        float dx = ox - cx, dy = oy - cy;
+        float nx = cx + dx * c - dy * s;
+        float ny = cy + dx * s + dy * c;
+        objects.x[o] = nx;
+        objects.y[o] = ny;
+        // keep orig in sync so place_objects (move/toggle/reset) doesn't snap back
+        if (orig_x) orig_x[o] += (nx - ox);
+        if (orig_y) orig_y[o] += (ny - oy);
+        if (!lock_rotation) {
+            // GD 2.1: solid objects don't rotate their own sprite with rotate trigger
+            bool is_solid = false;
+            int oid = objects.id[o];
+            if (oid > 0 && oid < GAME_OBJECT_COUNT && game_objects[oid].hitbox) {
+                is_solid = (game_objects[oid].hitbox[0].collision_type == HITBOX_SOLID);
+            }
+            if (!is_solid) {
+                objects.rotation[o] += ddeg;
+                if (objects.rotation[o] > 360.f || objects.rotation[o] < -360.f)
+                    objects.rotation[o] = fmodf(objects.rotation[o], 360.f);
+            }
+        }
         move_object_section(o, ox, oy);
     }
 }
@@ -523,17 +651,62 @@ bool trig2_run(int obj) {
             return true;
 
         case TRIG_PULSE:
-            for (i = 0; i < MAX_PULSES && st.pulses[i].active; i++);
-            if (i == MAX_PULSES) return true;
-            st.pulses[i] = (Pulse){
-                .active = true, .target_type = t->pulse_target, .hsv = t->pulse_mode == 1,
-                .s_add = t->s_add, .v_add = t->v_add, .main_only = t->main_only, .detail_only = t->detail_only,
-                .target = t->target, .copied = t->copied,
-                .color = { objects.trig_colorR[obj], objects.trig_colorG[obj], objects.trig_colorB[obj] },
-                .h = t->h, .s = t->s, .v = t->v,
-                .fade_in = t->fade_in, .hold = t->hold, .fade_out = t->fade_out,
-            };
+            if (st.npulses >= MAX_PULSES) return true;
+            {
+                int target = t->target;
+                int copied = t->copied;
+                if (t->pulse_target == 0) { // color channel
+                    target = v2_channel(target);
+                    if (copied > 0) copied = v2_channel(copied);
+                }
+                st.pulses[st.npulses] = (Pulse){
+                    .active = true, .target_type = t->pulse_target, .hsv = t->pulse_mode == 1,
+                    .s_add = t->s_add, .v_add = t->v_add, .main_only = t->main_only, .detail_only = t->detail_only,
+                    .target = (u16)target, .copied = copied,
+                    .color = { objects.trig_colorR[obj], objects.trig_colorG[obj], objects.trig_colorB[obj] },
+                    .h = t->h, .s = t->s, .v = t->v,
+                    .fade_in = t->fade_in, .hold = t->hold, .fade_out = t->fade_out,
+                };
+                st.npulses++;
+            }
             if (t->pulse_target == 1) group_pulses++;
+            return true;
+
+        case TRIG_COUNT:
+            // a count trigger starts watching its item; it fires (once, or over
+            // and over if multi) when the count reaches its target
+            if (!t->count_prev_set) {
+                t->count_prev_set = true;
+                t->count_prev = get_item_count(t->item_id);
+            }
+            return true;
+
+        case TRIG_INSTANT_COUNT:
+        {
+            int v = get_item_count(t->item_id);
+            bool pass = (t->count_mode == 0) ? (v == t->target_count)
+                      : (t->count_mode == 1) ? (v > t->target_count)
+                                             : (v < t->target_count);
+            if (pass) toggle_group(t->target, t->activate);
+            return true;
+        }
+
+        case TRIG_ROTATE:
+            for (i = 0; i < MAX_ROTATES && st.rotates[i].active; i++);
+            if (i == MAX_ROTATES) return true;
+            {
+                int center_obj = -1;
+                if (t->center_group > 0 && t->center_group < MAX_GROUP && gm_data) {
+                    int s = gm_start[t->center_group], e = gm_start[t->center_group + 1];
+                    if (e - s == 1) center_obj = gm_data[s]; // single center object
+                }
+                st.rotates[i] = (Rotate){
+                    .active = true, .group = t->target, .center_group = t->center_group,
+                    .center_obj = center_obj, .lock_rotation = t->rotate_lock,
+                    .easing = t->easing, .rate = t->rate > 0 ? t->rate : 2.f,
+                    .total_deg = t->rotate_deg, .dur = objects.trig_duration[obj], .t = 0
+                };
+            }
             return true;
     }
     return false;
@@ -567,6 +740,20 @@ void trig2_update(float dt) {
     float pdy = state.player.y - st.player_y;
     st.player_x = state.player.x;
     st.player_y = state.player.y;
+
+    // the GD 2.1 count triggers: fire on the edge of reaching their target
+    for (int o = 0; o < nobjs; o++) {
+        if (objects.id[o] != TRIG_COUNT || trig_of[o] < 0) continue;
+        Trig *t = &trigs[trig_of[o]];
+        if (!t->count_prev_set) { t->count_prev_set = true; t->count_prev = get_item_count(t->item_id); }
+        int v = get_item_count(t->item_id);
+        if (v == t->target_count && v != t->count_prev) {
+            toggle_group(t->target, t->activate);
+            if (!t->count_multi) t->count_prev_set = false; // one shot unless multi
+        }
+        t->count_prev = v;
+    }
+
     if (!gm_data) return;
 
     for (int i = 0; i < MAX_MOVES; i++) {
@@ -605,25 +792,47 @@ void trig2_update(float dt) {
         }
     }
 
-    for (int i = 0; i < MAX_PULSES; i++) {
+    // GD 2.1 rotate triggers: rotate a group around a center object
+    for (int i = 0; i < MAX_ROTATES; i++) {
+        Rotate *r = &st.rotates[i];
+        if (!r->active) continue;
+        r->t += dt;
+        float prog = r->dur > 0 ? r->t / r->dur : 1.f;
+        if (prog > 1.f) prog = 1.f;
+        float eased = ease(r->easing, r->rate, prog);
+        float target_deg = r->total_deg * eased;
+        float ddeg = target_deg - r->applied_deg;
+        r->applied_deg = target_deg;
+        if (ddeg != 0.f && r->center_obj >= 0 && r->center_obj < nobjs) {
+            rotate_group(r->group, objects.x[r->center_obj], objects.y[r->center_obj], ddeg, r->lock_rotation);
+        }
+        if (prog >= 1.f) r->active = false;
+    }
+
+    // advance pulses and compact to keep activation order contiguous
+    for (int i = 0; i < st.npulses; ) {
         Pulse *p = &st.pulses[i];
-        if (!p->active) continue;
         p->t += dt;
         if (p->t >= p->fade_in + p->hold + p->fade_out) {
-            p->active = false;
             if (p->target_type == 1 && group_pulses > 0) group_pulses--;
+            for (int j = i; j < st.npulses - 1; j++) st.pulses[j] = st.pulses[j + 1];
+            st.npulses--;
+            continue;
         }
+        i++;
     }
 }
 
 /* ---- pulses --------------------------------------------------------- */
 
 static float pulse_strength(const Pulse *p) {
-    if (p->t < p->fade_in) return p->fade_in > 0 ? p->t / p->fade_in : 1;
+    if (p->fade_in > 0 && p->t < p->fade_in) return p->t / p->fade_in;
     if (p->t < p->fade_in + p->hold) return 1;
-    if (p->fade_out <= 0) return 0;
-    float s = 1 - (p->t - p->fade_in - p->hold) / p->fade_out;
-    return s < 0 ? 0 : s;
+    if (p->fade_out > 0) {
+        float s = 1 - (p->t - p->fade_in - p->hold) / p->fade_out;
+        return s < 0 ? 0 : (s > 1 ? 1 : s);
+    }
+    return 0;
 }
 
 static Color apply_hsv(Color c, const Pulse *p) {
@@ -638,11 +847,20 @@ static Color lerp_color(Color a, Color b, float k) {
     return c;
 }
 
-// what a pulse turns a color into, at full strength
-static Color pulse_target(const Pulse *p, Color own) {
+// what a pulse turns a color into, at full strength.
+// `own_base` is the target's non-pulsed color this frame (after copies).
+static Color pulse_target(const Pulse *p, Color own_base) {
     if (!p->hsv) return p->color;
-    Color src = own;
-    if (p->copied > 0) src = channels[get_col_channel_index(p->copied)].color;
+    Color src = own_base;
+    if (p->copied > 0) {
+        int copied = v2_channel(p->copied);
+        int sidx = get_col_channel_index(copied);
+        // prefer a tracked non-pulsed base if that channel is being pulsed
+        src = channels[sidx].color;
+        for (int j = 0; j < npulsed; j++) {
+            if (pulsed[j] == sidx) { src = pulsed_base[j]; break; }
+        }
+    }
     return apply_hsv(src, p);
 }
 
@@ -654,17 +872,26 @@ void trig2_unpulse_channels(void) {
 
 void trig2_pulse_channels(void) {
     col_apply_copies(); // copied channels first: pulses go on top
-    for (int i = 0; i < MAX_PULSES; i++) {
+    for (int i = 0; i < st.npulses; i++) {
         const Pulse *p = &st.pulses[i];
         if (!p->active || p->target_type != 0) continue;
-        int idx = get_col_channel_index(p->target);
-        if (npulsed < MAX_PULSES) {
-            pulsed[npulsed] = idx;
-            pulsed_base[npulsed] = channels[idx].color;
-            npulsed++;
+        int idx = get_col_channel_index(v2_channel(p->target));
+
+        int slot = -1;
+        for (int j = 0; j < npulsed; j++) {
+            if (pulsed[j] == idx) { slot = j; break; }
         }
-        Color own = channels[idx].color;
-        channels[idx].color = lerp_color(own, pulse_target(p, own), pulse_strength(p));
+        if (slot < 0) {
+            if (npulsed >= MAX_PULSES) continue;
+            slot = npulsed++;
+            pulsed[slot] = idx;
+            pulsed_base[slot] = channels[idx].color; // non-pulsed base (after copies)
+        }
+
+        // chain in activation order: blend base progresses, target from non-pulsed bases
+        Color own_base = pulsed_base[slot];
+        Color base = channels[idx].color;
+        channels[idx].color = lerp_color(base, pulse_target(p, own_base), pulse_strength(p));
     }
 }
 
@@ -679,7 +906,7 @@ void trig2_object_color(int obj, int col_type, Color *color, float *opacity) {
         // and sprite were checked for nothing
         if (!group_pulses) continue;
 
-        for (int i = 0; i < MAX_PULSES; i++) {
+        for (int i = 0; i < st.npulses; i++) {
             const Pulse *p = &st.pulses[i];
             if (!p->active || p->target_type != 1 || p->target != g) continue;
             bool is_main = col_type == COLOR_TYPE_BASE;
@@ -687,7 +914,9 @@ void trig2_object_color(int obj, int col_type, Color *color, float *opacity) {
             if (p->main_only && !is_main) continue;
             if (p->detail_only && !is_detail) continue;
             if (!p->main_only && !p->detail_only && !is_main && !is_detail) continue;
-            *color = lerp_color(*color, pulse_target(p, *color), pulse_strength(p));
+            // for group pulses, HSV-without-copy targets the object's own color (gd3ds-2.1)
+            Color own = *color;
+            *color = lerp_color(own, pulse_target(p, own), pulse_strength(p));
         }
     }
 }
@@ -712,6 +941,7 @@ typedef struct {
     Move moves[MAX_MOVES];
     Spawn spawns[MAX_SPAWNS];
     Pulse pulses[MAX_PULSES];
+    int npulses;
     int ngroups;
     Group groups[];
 } Snapshot;
@@ -723,6 +953,7 @@ void *trig2_save(void) {
     memcpy(s->moves, st.moves, sizeof(st.moves));
     memcpy(s->spawns, st.spawns, sizeof(st.spawns));
     memcpy(s->pulses, st.pulses, sizeof(st.pulses));
+    s->npulses = st.npulses;
     s->ngroups = n;
     memcpy(s->groups, st.groups, sizeof(Group) * n);
     return s;
@@ -738,8 +969,11 @@ void trig2_restore(const void *snapshot) {
     memcpy(st.moves, s->moves, sizeof(st.moves));
     memcpy(st.spawns, s->spawns, sizeof(st.spawns));
     memcpy(st.pulses, s->pulses, sizeof(st.pulses));
+    st.npulses = s->npulses;
+    if (st.npulses < 0) st.npulses = 0;
+    if (st.npulses > MAX_PULSES) st.npulses = MAX_PULSES;
     group_pulses = 0;
-    for (int i = 0; i < MAX_PULSES; i++)
+    for (int i = 0; i < st.npulses; i++)
         if (st.pulses[i].active && st.pulses[i].target_type == 1) group_pulses++;
     memcpy(st.groups, s->groups, sizeof(Group) * (s->ngroups < MAX_GROUP ? s->ngroups : MAX_GROUP));
     st.player_x = state.player.x;

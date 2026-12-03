@@ -142,4 +142,11 @@ MainLevelDefinition main_levels[] = {
         .difficulty = MAIN_DIFF_DEMON,
         .stars = 15
     },
+    {
+        .level_name = "Fingerdash",
+        .gmd_path = "romfs:/main_levels/Fingerdash.gmd",
+        .song_path = "romfs:/songs/Fingerdash.mp3",
+        .difficulty = MAIN_DIFF_INSANE,
+        .stars = 12
+    }
 };

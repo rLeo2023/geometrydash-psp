@@ -27,6 +27,10 @@ bool trig2_color_info(int obj, float *opacity, int *copied, float *h, float *s, 
 
 // main.c, each frame the level runs: moves, fades, spawns, pulses
 void trig2_update(float dt);
+// GD 2.1 item counts (collectables): take an item's count, reset them
+void trig2_item_take(int obj);
+void item_counts_reset(void);
+const char *item_count_text(int item_id);
 // a teleport: the player's jump is not movement for the moves that follow him
 void trig2_player_teleported(void);
 // around the color channels' own update: channel pulses go on top of the

@@ -72,6 +72,9 @@ typedef struct {
     bool robot;         // a copy of the robot, posed as it was
     u8 robot_anim;
     float robot_anim_t;
+    bool spider;        // 2.1 spider cube-variant, posed as it was
+    u8 spider_anim;
+    float spider_anim_t;
 #endif
 } P1Trail;
 
@@ -115,11 +118,37 @@ typedef struct {
     int gamemode;
 
 #ifdef __PSP__
-    // 2.0 robot: a cube (GAMEMODE_PLAYER) that jumps differently
+    // 2.0 robot / 2.1 spider: cube (GAMEMODE_PLAYER) variants
     bool robot;
     float robot_boost; // seconds of held jump left
     u8 robot_anim;     // ROBOT_ANIM_*, drawn by spawn_robot_at
     float robot_anim_t;
+    bool robot_fire_visible;
+    bool robot_fire_out;
+    float robot_fire_timer;
+    float robot_fire_scale;
+    float robot_fire_exit_scale;
+    bool spider;
+    u8 spider_anim;    // SPIDER_ANIM_*, drawn by spawn_spider_at
+    float spider_anim_t;
+    bool spider_scale_active; // brief scale-up on teleport (2.1)
+    float spider_scale_timer;
+    // white flash over the icon (2.1's playerFlash): spider dashes, dash orbs
+    bool flash_active;
+    float flash_timer;
+    float flash_duration;
+    float flash_delay;
+    // 2.1 dash orbs (green/orange/gravity): the player travels along a fixed
+    // angle until the jump is released or it lands
+    bool dashing;
+    float dash_angle;
+    float dash_slope;
+    float dash_fire_timer;
+    int last_orb_pressed;
+    // the 2.1 modifier blocks (invisible)
+    bool allow_dart_slide;   // D_MODIFIERBLOCK: the wave can rest on blocks
+    bool allow_head_hit;     // H_MODIFIERBLOCK: the cube can hit its head
+    bool holding_jump_cancelled; // J/S: a held jump stops working this frame
 #endif
 
     int rotation_direction;
@@ -275,6 +304,11 @@ void update_p1_trail(Player *player, int player_id);
 void draw_p1_trail(Player *player, int player_id);
 
 void update_rotation_direction(Player *player);
+#ifdef __PSP__
+float dash_orb_angle(int obj);
+void stop_dashing(Player *player);
+void draw_dash_fire(Player *player);
+#endif
 
 void push_player_action(void (*func)(Player *));
 

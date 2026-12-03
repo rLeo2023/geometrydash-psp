@@ -123,6 +123,15 @@ extern C2D_SpriteSheet trailSheet;
 extern C2D_SpriteSheet particleSheet;
 #ifdef __PSP__
 extern C2D_SpriteSheet boostSheet;
+extern C2D_SpriteSheet spriteSheet2p1;
+extern C2D_SpriteSheet spriteSheetAnim;
+extern C2D_SpriteSheet player_effects_sheet;
+// playerEffects.psheet: 21 player frames, 12 outline frames (21..), 8 spider
+// dash frames (33..) and the robot's fire boost (41)
+#define PLAYER_EFFECTS_FIRE_START 0
+#define PLAYER_EFFECTS_OUTLINE_START 21
+#define PLAYER_EFFECTS_SPIDER_START 33
+#define PLAYER_EFFECTS_FIRE_BOOST 41
 #endif
 
 extern SpriteTemplate sprite_templates[GAME_OBJECT_COUNT];
@@ -162,19 +171,29 @@ enum { ROBOT_ANIM_RUN, ROBOT_ANIM_JUMP_START, ROBOT_ANIM_JUMP, ROBOT_ANIM_FALL_S
 // draws the robot's parts posed for *anim at t seconds (a start that ended
 // moves *anim on to its loop)
 void spawn_robot_at(float x, float y, float deg, unsigned char flip_x, unsigned char flip_y,
-                    float scale, u32 p1_color, u32 p2_color, u8 *anim, float t);
+                    float scale, u32 p1_color, u32 p2_color, u8 *anim, float t, float robot_fire_scale);
 // the same, robot number id (1 to ROBOT_COUNT; the icon kit's) instead of the
 // selected one
 void spawn_robot_id_at(int id, float x, float y, float deg, unsigned char flip_x, unsigned char flip_y,
-                       float scale, u32 p1_color, u32 p2_color, u8 *anim, float t);
+                       float scale, u32 p1_color, u32 p2_color, u8 *anim, float t, float robot_fire_scale);
 // the icon kit's robots (robots.psheet: the levels with the robot and the icon
 // kit load it)
 void robots_sheet_need(bool need);
+// 2.1 spider animations (ported from gd3ds-2.1)
+enum { SPIDER_ANIM_RUN, SPIDER_ANIM_JUMP, SPIDER_ANIM_FALL, SPIDER_ANIM_WALK, SPIDER_ANIM_IDLE };
+void spawn_spider_at(float x, float y, float deg, unsigned char flip_x, unsigned char flip_y,
+                     float scale, u32 p1_color, u32 p2_color, u32 glow_color, bool glow, u8 *anim, float t);
+void spawn_spider_id_at(int id, float x, float y, float deg, unsigned char flip_x, unsigned char flip_y,
+                        float scale, u32 p1_color, u32 p2_color, u32 glow_color, bool glow, u8 *anim, float t);
+void add_spider_dash_effect(float x, float from_y, float to_y, bool upside_down, u32 color);
+void draw_spider_dash_effects(float delta);
+void spiders_sheet_need(bool need);
 // GD's text objects: their text comes with the level (level_loading.c), they
 // are drawn over the level's other objects
 #define TEXT_OBJECT 914
 void text_objects_clear(void);
 void text_object_add(int obj, const char *b64, float scale_x, float scale_y);
+void text_object_add_counter(int obj, int item_id, float scale_x, float scale_y);
 void draw_text_objects(void);
 #endif
 void spawn_icon_at(
