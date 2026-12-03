@@ -133,7 +133,7 @@ static const int button_images[ICON_KIT_PAGES] = {
     355, // trail (kept as-is)
 #ifdef __PSP__
     349, // robot (kept as-is)
-    355, // spider
+    353, // spider (gj_spiderBtn_off; 355 was gj_streakBtn, the trail's)
 #endif
 };
 static int icon_counter = 1;
