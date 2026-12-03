@@ -49,7 +49,10 @@ static ndspWaveBuf waveBuf[NUM_BUFS];
 // libmpg123 only if that can't start
 #include "../psp/src/mp3_me_psp.h"
 static bool use_me;
-static void *me_file; // the song read whole, when it came as a path
+static void *me_file;
+#ifdef __PSP__
+static bool me_streaming; // the song is read from its file, not from RAM
+#endif // the song read whole, when it came as a path
 
 static void *read_whole_file(const char *path, size_t *size) {
     FILE *f = fopen(path, "rb");
@@ -132,6 +135,7 @@ void audio_exit() {
         me_mp3_close();
         free(me_file);
         me_file = NULL;
+        me_streaming = false;
         use_me = false;
         return;
     }
@@ -195,6 +199,17 @@ bool mp3_init(void *file) {
         const void *data = song_buf;
         size_t size = song_sz;
 
+        // a level's song comes by path: stream it from the memory stick, so
+        // the whole file never sits in RAM (a PSP-1000 has 32 MB total). The
+        // menu's music is already in memory (song_buf) and stays whole
+        if (!data && file) {
+            me_streaming = me_mp3_open_file((const char *)file, (int *)&rate, &audio_channels);
+            if (me_streaming) {
+                use_me = true;
+                buffSize = MP3_BUF_SIZE * audio_channels;
+                return 1;
+            }
+        }
         if (!data) {
             data = me_file = read_whole_file(file, &size);
         }

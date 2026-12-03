@@ -7,13 +7,17 @@ Media Engine (sceAudiocodec) decodes one MP3 frame per call instead; this
 file finds the frames itself (their headers give their sizes), which also
 makes seeking a lookup.
 
-One stream at a time (the music). The song is in memory (mp3_player.c reads
-it whole), the PCM always comes out stereo 16 bit.
+One stream at a time (the music). The song comes either from memory
+(mp3_player.c read it whole, the menu's music) or streamed from a file:
+the file's frames are read through a small window (32 KB, about 5 seconds
+of a 128 kbps song), so a 5 MB song no longer takes 5 MB of RAM, which a
+PSP-1000 doesn't have to spare. The PCM always comes out stereo 16 bit.
 */
 #include <pspkernel.h>
 #include <pspaudiocodec.h>
 #include <psputility.h>
 #include <malloc.h>
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -29,6 +33,28 @@ static bool codec_ready;
 
 static const u8 *song;
 static size_t song_size;
+
+// streaming mode: the song stays on the memory stick, read through this
+#define WIN_SIZE ( 32 * 1024 )
+static FILE *sfile;      // the open song, when streaming
+static size_t sfile_size;
+static u8 *win;          // WIN_SIZE bytes read around the current position
+static size_t win_off;   // the file offset win[0] came from
+static size_t win_len;   // valid bytes in win
+
+// the file bytes at off..off+need through the window, or NULL at EOF/error
+static const u8 *win_get( size_t off, size_t need )
+{
+	if( off >= win_off && off + need <= win_off + win_len )
+		return win + ( off - win_off );
+	if( !sfile || fseek( sfile, (long)off, SEEK_SET ) != 0 )
+		return NULL;
+	win_off = off;
+	win_len = fread( win, 1, WIN_SIZE, sfile );
+	if( win_len < need )
+		return NULL;
+	return win;
+}
 
 static u32 *frames;      // where each frame starts
 static int num_frames;
@@ -98,6 +124,89 @@ static bool ME_Init( void )
 	return true;
 }
 
+// the same scan as me_mp3_open, but the frames read through the window:
+// the song never sits whole in RAM
+bool me_mp3_open_file( const char *path, int *rate, int *channels )
+{
+	size_t pos = 0;
+	int cap = 0;
+
+	me_mp3_close();
+	if( !ME_Init())
+		return false;
+
+	sfile = fopen( path, "rb" );
+	if( !sfile )
+		return false;
+	fseek( sfile, 0, SEEK_END );
+	long n = ftell( sfile );
+	fseek( sfile, 0, SEEK_SET );
+	if( n <= 0 )
+	{
+		fclose( sfile );
+		sfile = NULL;
+		return false;
+	}
+	sfile_size = (size_t)n;
+
+	win = memalign( 64, WIN_SIZE );
+	if( !win )
+	{
+		fclose( sfile );
+		sfile = NULL;
+		return false;
+	}
+	win_off = win_len = 0;
+
+	// an ID3v2 tag first: its size is in 7 bit bytes
+	const u8 *head = win_get( 0, 10 );
+	if( head && !memcmp( head, "ID3", 3 ))
+		pos = 10 + (( head[6] & 0x7f ) << 21 | ( head[7] & 0x7f ) << 14 | ( head[8] & 0x7f ) << 7 | ( head[9] & 0x7f ));
+
+	// every frame, by its header; between frames (junk, tags) one byte at a time
+	sample_rate = 0;
+	while( pos + 4 <= sfile_size )
+	{
+		const u8 *p = win_get( pos, 4 );
+		if( !p )
+			break;
+		int fr, fs, m = MP3_FrameSize( p, &fr, &fs );
+
+		if( !m || m > MAX_FRAME_BYTES || pos + m > sfile_size || ( sample_rate && fr != sample_rate ))
+		{
+			pos++;
+			continue;
+		}
+		// the whole frame has to be in the window to record it (it fits:
+		// the window is much bigger than any frame)
+		if( !win_get( pos, m ))
+			break;
+		if( num_frames == cap )
+		{
+			cap = cap ? cap * 2 : 4096;
+			frames = realloc( frames, cap * sizeof( *frames ));
+			if( !frames )
+				return false;
+		}
+		frames[num_frames++] = (u32)pos;
+		sample_rate = fr;
+		frame_samples = fs;
+		pos += m;
+	}
+
+	if( !num_frames )
+	{
+		psp_log( "mp3: no frames found\n" );
+		return false;
+	}
+
+	next_frame = 0;
+	pcm_count = pcm_pos = 0;
+	*rate = sample_rate;
+	*channels = 2;
+	return true;
+}
+
 bool me_mp3_open( const void *data, size_t size, int *rate, int *channels )
 {
 	size_t pos = 0;
@@ -155,14 +264,27 @@ bool me_mp3_open( const void *data, size_t size, int *rate, int *channels )
 static bool ME_DecodeFrame( void )
 {
 	int rate, samples, n;
-	const u8 *src;
 
 	if( next_frame >= num_frames )
 		return false;
 
-	src = song + frames[next_frame++];
-	n = MP3_FrameSize( src, &rate, &samples );
-	memcpy( in_buf, src, n );
+	// streaming: the frame comes from the file through the window
+	size_t off = frames[next_frame++];
+	const u8 *p = sfile ? win_get( off, 4 ) : song + off;
+	if( !p )
+		return false;
+	n = MP3_FrameSize( p, &rate, &samples );
+	if( sfile )
+	{
+		p = win_get( off, n );
+		if( !p )
+			return false;
+	}
+	else
+	{
+		p = song + off;
+	}
+	memcpy( in_buf, p, n );
 	sceKernelDcacheWritebackInvalidateRange( in_buf, MAX_FRAME_BYTES );
 	sceKernelDcacheWritebackInvalidateRange( pcm, MAX_FRAME_SAMPLES * 4 );
 
@@ -246,6 +368,15 @@ void me_mp3_close( void )
 	num_frames = 0;
 	song = NULL;
 	song_size = 0;
+	free( win );
+	win = NULL;
+	win_off = win_len = 0;
+	if( sfile )
+	{
+		fclose( sfile );
+		sfile = NULL;
+	}
+	sfile_size = 0;
 	pcm_count = pcm_pos = 0;
 	next_frame = 0;
 }

@@ -190,6 +190,10 @@ float *trig2_obj_scale;
 static Trig *trigs;
 static int ntrigs, trigs_cap;
 static int *trig_of;            // object -> trigs[] or -1
+// the count triggers, in a list: they run every frame, and scanning
+// every object for them costs a whole level's worth of reads each time
+static int *count_objs;
+static int count_n, count_cap;
 static int nobjs;
 
 // the groups each object is in, and the objects of each group
@@ -330,6 +334,14 @@ void trig2_parse_object(int obj, char **tokens, int count) {
     t = new_trig(obj);
     t->spawn_only = spawn_only;
     if (!has_params(id)) return;
+    if (id == TRIG_COUNT) {
+        if (count_n == count_cap) {
+            int cap = count_cap ? count_cap * 2 : 16;
+            int *grown = realloc(count_objs, sizeof(int) * cap);
+            if (grown) { count_objs = grown; count_cap = cap; }
+        }
+        if (count_n < count_cap) count_objs[count_n++] = obj;
+    }
 
     for (int i = 0; i + 1 < count; i += 2) {
         int key = atoi(tokens[i]);
@@ -412,6 +424,7 @@ void trig2_level_loaded(void) {
 
 void trig2_free(void) {
     free(trigs); trigs = NULL; ntrigs = trigs_cap = 0;
+    free(count_objs); count_objs = NULL; count_n = count_cap = 0;
     free(trig_of); trig_of = NULL;
     free(og_start); og_start = NULL;
     free(og_count); og_count = NULL;
@@ -749,8 +762,9 @@ void trig2_update(float dt) {
     st.player_y = state.player.y;
 
     // the GD 2.1 count triggers: fire on the edge of reaching their target
-    for (int o = 0; o < nobjs; o++) {
-        if (objects.id[o] != TRIG_COUNT || trig_of[o] < 0) continue;
+    for (int k = 0; k < count_n; k++) {
+        int o = count_objs[k];
+        if (trig_of[o] < 0) continue;
         Trig *t = &trigs[trig_of[o]];
         if (!t->count_prev_set) { t->count_prev_set = true; t->count_prev = get_item_count(t->item_id); }
         int v = get_item_count(t->item_id);
