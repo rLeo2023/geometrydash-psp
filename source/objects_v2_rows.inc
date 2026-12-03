@@ -455,9 +455,9 @@
     { 2495, -1, 0.00, -0.00, 5, 10, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1199 block006_slope_02_color_001.png */
     { 2497, -1, 0.00, -0.00, 5, 10, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1200 block006_slope_square_01_color_001.png */
     { 2499, -1, 0.00, -0.00, 5, 10, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1201 block006_slope_square_02_color_001.png */
-    { 81, 12, 0.00, 0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1202, 0 }, /* 1202 */
-    { 82, 13, 0.00, 13.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children1203, hitbox_v2_1203, 0 }, /* 1203 */
-    { 83, 14, 0.00, 13.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children1204, hitbox_v2_1204, 0 }, /* 1204 */
+    { 81, -1, 0.00, 0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox_v2_1202, 0 }, /* 1202 */
+    { 82, -1, 0.00, 13.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children1203, hitbox_v2_1203, 0 }, /* 1203 */
+    { 83, -1, 0.00, 13.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children1204, hitbox_v2_1204, 0 }, /* 1204 */
     { 2507, 16, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1205 blockOutlineThick_04_glow_001.png */
     { 2509, 17, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1206 blockOutlineThick_05_glow_001.png */
     { 2511, 18, 0.00, -0.00, 5, 3, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1207 blockOutlineThick_06_glow_001.png */

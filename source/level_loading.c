@@ -1115,12 +1115,49 @@ static int count_teleports(char **sections, int count) {
 }
 #endif
 
+#ifdef __PSP__
+// The tokens point INTO str, and its commas become '\0': the level already
+// holds every object's text, so splitting one must not copy it. A level of
+// 27k objects made ~270k small mallocs this way; a 100k one, ~1.2M, and on a
+// PSP-1000 that heap is what runs out first. The caller owns str and frees
+// it once; the array is the only allocation.
+static char **split_inplace(char *str, int *out_count) {
+    if (!str) { *out_count = 0; return NULL; }
+    int n = 1;
+    for (char *p = str; *p; p++) if (*p == ',') n++;
+    char **arr = malloc(sizeof(char *) * n);
+    if (!arr) { *out_count = 0; return NULL; }
+    int k = 0;
+    char *tok = str;
+    arr[k++] = tok;
+    for (char *p = str; ; p++) {
+        if (*p == ',') { *p = '\0'; arr[k++] = p + 1; }
+        else if (!*p) break;
+    }
+    *out_count = k;
+    return arr;
+}
+#endif
+
 int parse_gd_object(const char *objStr, int obj) {
     int count = 0;
     // Split object into each key
+#ifdef __PSP__
+    // this object's text is its own to write over: no per-token copy
+    size_t olen = strlen(objStr);
+    char *obuf = malloc(olen + 1);
+    char **tokens = NULL;
+    if (obuf) { memcpy(obuf, objStr, olen + 1); tokens = split_inplace(obuf, &count); }
+    if (!tokens) { free(obuf); count = 0; }
+#else
     char **tokens = split_string(objStr, ',', &count, false);
+#endif
     if (count < 1) {
+#ifdef __PSP__
+        free(tokens); free(obuf);
+#else
         free_string_array(tokens, count);
+#endif
         return 0;
     }
 
@@ -1260,7 +1297,12 @@ int parse_gd_object(const char *objStr, int obj) {
     if (objects.id[obj] == BLUE_TP_PORTAL) note_teleport(obj, tokens, count);
 #endif
 
+#ifdef __PSP__
+    free(tokens);
+    free(obuf);
+#else
     free_string_array(tokens, count);
+#endif
     return 1;
 }
 
@@ -1445,11 +1487,51 @@ int parse_string(const char *levelString) {
     int sectionCount = 0;
 
     // Split the string in object sections
+#ifdef __PSP__
+    // one copy of the level, split in place: the tokenizer here used to make
+    // a separate block for every section (one per object), which on a big
+    // level is a heap full of small blocks of the same total size
+    char *section_buf = NULL;
+    char **sections = NULL;
+    if (levelString) {
+        size_t n = strlen(levelString);
+        section_buf = malloc(n + 1);
+        if (section_buf) {
+            memcpy(section_buf, levelString, n + 1);
+            char *end = section_buf + n;
+            for (char *q = section_buf; q < end; q++) if (*q == ';') *q = '\0';
+            // the sections, skipping the empty ones (the tokenizer this
+            // replaces dropped them too: the indices must not move)
+            int cnt = 1;
+            for (char *q = section_buf; q < end; q++) if (!*q && q + 1 < end) cnt++;
+            sections = malloc(sizeof(char *) * cnt);
+            if (sections) {
+                int k = 0;
+                char *q = section_buf;
+                while (q < end) {
+                    if (*q) {
+                        sections[k++] = q;
+                        while (q < end && *q) q++;
+                    } else {
+                        q++;
+                    }
+                }
+                sectionCount = k;
+            }
+        }
+    }
+    if (!sections) sectionCount = 0;
+#else
     char **sections = split_string(levelString, ';', &sectionCount, false);
+#endif
 
     if (sectionCount < 1) {
         output_log("Level string missing sections!\n");
+        #ifdef __PSP__
+        free(sections); free(section_buf);
+#else
         free_string_array(sections, sectionCount);
+#endif
         return 3;
     }
     
@@ -1483,7 +1565,11 @@ int parse_string(const char *levelString) {
         // Parse
         if (!parse_gd_object(sections[i + 1], i)) {
             output_log("Failed to parse object %d\n", i);
-            free_string_array(sections, sectionCount);
+            #ifdef __PSP__
+        free(sections); free(section_buf);
+#else
+        free_string_array(sections, sectionCount);
+#endif
             return 5;
         }
 
@@ -1529,7 +1615,11 @@ int parse_string(const char *levelString) {
     
     level_info.last_obj_x += (11 * 30.f);
 
-    free_string_array(sections, sectionCount);
+    #ifdef __PSP__
+        free(sections); free(section_buf);
+#else
+        free_string_array(sections, sectionCount);
+#endif
 
     return 0;
 }
