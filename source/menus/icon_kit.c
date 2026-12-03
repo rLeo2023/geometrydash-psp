@@ -335,6 +335,7 @@ void icon_kit_loop() {
         playing_menu_loop = true;
     }
 
+    memset(gamemode_btns, 0, sizeof(gamemode_btns));
     gamemode_btns[0] = (UIButton *) ui_get_element_by_tag(&default_screen, "cube");
     gamemode_btns[1] = (UIButton *) ui_get_element_by_tag(&default_screen, "ship");
     gamemode_btns[2] = (UIButton *) ui_get_element_by_tag(&default_screen, "ball");
@@ -343,6 +344,9 @@ void icon_kit_loop() {
     gamemode_btns[5] = (UIButton *) ui_get_element_by_tag(&default_screen, "trail");
 #ifdef __PSP__
     gamemode_btns[ROBOT] = (UIButton *) ui_get_element_by_tag(&default_screen, "robot");
+    // the spider page's button too: page_order walks all ICON_KIT_PAGES and
+    // writes btn->keyBinds, so leaving this one unset wrote through garbage
+    gamemode_btns[SPIDER] = (UIButton *) ui_get_element_by_tag(&default_screen, "spider");
 #endif
 
     while (aptMainLoop()) {
