@@ -82,12 +82,6 @@ static void ensure_pickup_arrays(int n) {
 }
 // a collectable was taken: count its item (a sub-count takes one away)
 void trig2_item_take(int obj) {
-#ifdef __PSP__
-    extern void psp_log(const char *, ...);
-    if (obj >= 0) psp_log("take: obj %d id %d item %d flag %d sub %d\n", obj,
-        objects.id[obj], pickup_item ? pickup_item[obj] : -99,
-        pickup_flag ? pickup_flag[obj] : -1, pickup_sub ? pickup_sub[obj] : -1);
-#endif
     if (!pickup_item || obj < 0 || pickup_item[obj] < 0) return;
     if (pickup_flag && !pickup_flag[obj]) return;   // not a collectable
     item_count_add(pickup_item[obj], pickup_sub[obj] ? -1 : 1);

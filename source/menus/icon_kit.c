@@ -364,8 +364,12 @@ void icon_kit_loop() {
             if (page_order[i] == gamemode_page) at = i;
         }
         for(int i = 0; i < ICON_KIT_PAGES; i++){
-            UIButton *btn = gamemode_btns[page_order[i]];
-            if (!btn) continue;
+            int pi = page_order[i];
+            // a page whose button the layout doesn't have (or that failed to
+            // be found) must not be written through: that was a hard crash
+            if (pi < 0 || pi >= ICON_KIT_PAGES) continue;
+            UIButton *btn = gamemode_btns[pi];
+            if (!btn || btn->base.type != UI_BUTTON) continue;
             btn->keyBinds = 0;
             if(i == at - 1){
                 btn->keyBinds |= KEY_L | KEY_ZL;
@@ -425,6 +429,17 @@ void icon_kit_loop() {
                         C2D_Color32(p1_color.r, p1_color.g, p1_color.b, 255),
                         C2D_Color32(p2_color.r, p2_color.g, p2_color.b, 255),
                         &anim, robot_t, 0.f);
+                } else if (last_displayed_gamemode == SPIDER) {
+                    // the spider isn't in icons[] (that's the 5 original
+                    // gamemodes): spawn_icon_at read past its end
+                    static float spider_t;
+                    u8 anim = SPIDER_ANIM_IDLE;
+                    spider_t += DT;
+                    spawn_spider_at(200, icon_y, 0, 0, 0, icon_scale,
+                        C2D_Color32(p1_color.r, p1_color.g, p1_color.b, 255),
+                        C2D_Color32(p2_color.r, p2_color.g, p2_color.b, 255),
+                        C2D_Color32(glow_color.r, glow_color.g, glow_color.b, 255),
+                        glow_enabled, &anim, spider_t);
                 } else
 #endif
                 spawn_icon_at(

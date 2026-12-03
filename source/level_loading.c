@@ -1483,6 +1483,10 @@ int compare_coins(const void *a, const void *b) {
     return objects.x[*c1] - objects.x[*c2];
 }
 
+#ifdef __PSP__
+int psp_glow_probe = 0;
+#endif
+
 int parse_string(const char *levelString) {
     int sectionCount = 0;
 
@@ -1876,6 +1880,7 @@ int load_level(char *path) {
     set_color_channels();
 
 #ifdef __PSP__
+    psp_glow_probe = 120;
     // the 2.0 sheet only for a level with 2.0 objects or the robot (before
     // the pulse rods' sprites below: loading it redoes the sprites)
     bool v2 = level_info.initial_robot;

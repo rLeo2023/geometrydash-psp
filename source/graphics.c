@@ -1162,6 +1162,28 @@ void spawn_object_at(
 
     }
 
+#ifdef __PSP__
+    // diagnostic: each distinct object that draws a glow, once
+    {
+        extern int psp_glow_probe;
+        static int seen[512];
+        static int nseen;
+        int did = obj_game >= 0 ? objects.id[obj_game] : -1;
+        if (psp_glow_probe > 0 && did > 0 && obj->glow_frame >= 0) {
+            int dup = 0;
+            for (int k = 0; k < nseen; k++) if (seen[k] == did) { dup = 1; break; }
+            if (!dup) {
+                if (nseen < 512) seen[nseen++] = did;
+                psp_glow_probe--;
+                const Tex3DS_SubTexture *st = sprite_templates[id].glow_template.image.subtex;
+                psp_log("GLOWOBJ id %d wx %.0f wy %.0f rot %.0f glow %dx%d child %d\n",
+                        did, obj_game >= 0 ? objects.x[obj_game] : -1.f,
+                        obj_game >= 0 ? objects.y[obj_game] : -1.f, deg,
+                        st ? st->width : -1, st ? st->height : -1, obj->child_count);
+            }
+        }
+    }
+#endif
     // Skip if no glow frame
     if (settingsState.glowEnabled && !settingsState.lowDetailMode && obj->glow_frame >= 0) {
         if (sprite_count >= MAX_SPRITES - 1) return;
