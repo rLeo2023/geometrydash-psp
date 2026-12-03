@@ -69,18 +69,21 @@ void item_counts_reset(void) { item_count_n = 0; }
 // collectables' item id (key 80) and sub-count (78), by object
 static int *pickup_item;
 static u8 *pickup_sub;
+static u8 *pickup_flag;   // key 79/381: this object really is a collectable
 static void ensure_pickup_arrays(int n) {
     static int cap;
     if (cap >= n && pickup_item) return;
     cap = n + 64;
-    free(pickup_item); free(pickup_sub);
+    free(pickup_item); free(pickup_sub); free(pickup_flag);
     pickup_item = malloc(sizeof(int) * cap);
     pickup_sub = calloc(cap, sizeof(u8));
+    pickup_flag = calloc(cap, sizeof(u8));
     for (int i = 0; pickup_item && i < cap; i++) pickup_item[i] = -1;
 }
 // a collectable was taken: count its item (a sub-count takes one away)
 void trig2_item_take(int obj) {
     if (!pickup_item || obj < 0 || pickup_item[obj] < 0) return;
+    if (pickup_flag && !pickup_flag[obj]) return;   // not a collectable
     item_count_add(pickup_item[obj], pickup_sub[obj] ? -1 : 1);
 }
 
@@ -287,12 +290,16 @@ void trig2_parse_object(int obj, char **tokens, int count) {
             continue;
         }
         if (key == 62) spawn_only = atoi(v) != 0;
-        // a collectable's item id (80) and sub-count (78): counted when taken
-        if (key == 80 || key == 78) {
+        // a collectable's item id (80) and sub-count (78), and what makes it a
+        // pickup at all (79 in 2.1 levels; 2.2 renamed it to 381). The item id
+        // alone is not enough: count and counter-label triggers carry it too,
+        // and they are not collectables (gd3ds-2.1 marks it the same way)
+        if (key == 80 || key == 78 || key == 79 || key == 381) {
             ensure_pickup_arrays(nobjs);
             if (pickup_item) {
                 if (key == 80) pickup_item[obj] = atoi(v);
-                else if (atoi(v)) pickup_sub[obj] = 1;
+                else if (key == 78) { if (atoi(v)) pickup_sub[obj] = 1; }
+                else if (atoi(v)) pickup_flag[obj] = 1;
             }
         }
         if (key == 32 && trig2_obj_scale) {

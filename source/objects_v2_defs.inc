@@ -1426,3 +1426,14 @@ const ObjectHitbox hitbox_v2_1329[] = {
     { HITBOX_SPECIAL, 0.00, 0.00, 40.00, 40.00, COLLISION_BOX },
 };
 
+static const ChildSprite children1203[] = {
+    { 3673, 0.00, 0.00, 1.00, 1.00, 0, 0, -1, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
+};
+
+static const ChildSprite children1204[] = {
+    { 3674, 0.00, 0.00, 1.00, 1.00, 0, 0, -1, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
+};
+
+static const ChildSprite children1209[] = {
+    { 88, 0.00, -13.00, 1.00, -1.00, 0, 1, -1, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
+};
