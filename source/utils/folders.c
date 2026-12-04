@@ -84,13 +84,13 @@ FileOrFolder *load_folder(char *dir, int *count) {
         } else {
             // File
             const char *ext = strrchr(pent->d_name, '.');
-            if (ext && strcmp(ext, ".gmd") == 0) {
+            if (ext && strcasecmp(ext, ".gmd") == 0) {
                 // Funny level
                 snprintf(sd_level_paths[sd_level_count].name, MAX_PATH_LEN, "%s/%s", current_directory, pent->d_name);
                 sd_level_paths[sd_level_count].is_dir = false;
                 sd_level_count++;
 
-                output_log("Level: %s (%llu)\n", pent->d_name, statbuf.st_size);
+                output_log("Level: %s (%llu)\n", pent->d_name, (unsigned long long)statbuf.st_size);
             }
         }
     }
