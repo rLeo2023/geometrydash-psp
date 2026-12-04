@@ -429,8 +429,8 @@
     { 3404, -1, 0.00, 0.00, 3, 9, 1007, COLOR_TYPE_DETAIL, 1, 1.00, 0, NULL, NULL, 0 }, /* 1757 */
     { -1, -1, 0.00, 5.00, 1, 9, 1, COLOR_TYPE_DETAIL, 1, 1.00, 1, children1758, NULL, 0 }, /* 1758 */
     { -1, -1, 0.00, 5.00, 1, 9, 1, COLOR_TYPE_DETAIL, 1, 1.00, 1, children1759, NULL, 0 }, /* 1759 */
-    { -1, 43, 0.00, 5.00, 1, 9, 1, COLOR_TYPE_DETAIL, 1, 1.00, 1, children1760, NULL, 0 }, /* 1760 */
-    { -1, 45, 0.00, 5.00, 1, 9, 1, COLOR_TYPE_DETAIL, 1, 1.00, 1, children1761, NULL, 0 }, /* 1761 */
+    { -1, -1, 0.00, 5.00, 1, 9, 1, COLOR_TYPE_DETAIL, 1, 1.00, 1, children1760, NULL, 0 }, /* 1760 */
+    { -1, -1, 0.00, 5.00, 1, 9, 1, COLOR_TYPE_DETAIL, 1, 1.00, 1, children1761, NULL, 0 }, /* 1761 */
     { -1, 43, 0.00, 5.00, 1, 9, 1, COLOR_TYPE_DETAIL, 1, 1.00, 1, children1762, NULL, 0 }, /* 1762 */
     { -1, 45, 0.00, 5.00, 1, 9, 1, COLOR_TYPE_DETAIL, 1, 1.00, 1, children1763, NULL, 0 }, /* 1763 */
     { 287, -1, 0.00, 0.00, 3, -5, 1, COLOR_TYPE_DETAIL, 1, 1.00, 0, NULL, NULL, 0 }, /* 1764 */

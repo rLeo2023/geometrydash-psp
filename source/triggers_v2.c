@@ -1204,11 +1204,24 @@ void trig2_restore(const void *snapshot) {
             // was: arming it again restarted the whole turn over the already
             // turned objects, so the part span twice as fast after a death
             if (objects.id[o] == TRIG_ROTATE && trig_of && trig_of[o] >= 0) {
+                // the snapshot brought the objects of that group back already
+                // turned (or still turning): arming the trigger again spun them
+                // a second time on top, which is what made the part go faster
+                // after dying near it. Only a group that is still where the
+                // level put it takes the turn.
                 int g = trigs[trig_of[o]].target;
-                bool live = false;
-                for (int k = 0; k < MAX_ROTATES && !live; k++)
-                    live = st.rotates[k].active && st.rotates[k].group == g;
-                if (live) continue;
+                bool turned = false;
+                for (int k = 0; k < MAX_ROTATES && !turned; k++)
+                    turned = st.rotates[k].active && st.rotates[k].group == g;
+                if (!turned && g > 0 && g < MAX_GROUP && gm_data) {
+                    for (int i2 = gm_start[g]; i2 < gm_start[g + 1] && !turned; i2++) {
+                        int o2 = gm_data[i2];
+                        if (!is_trigger_obj(o2) &&
+                            (rot_ang[o2] != 0.f || rot_dx[o2] != 0.f || rot_dy[o2] != 0.f))
+                            turned = true;
+                    }
+                }
+                if (turned) continue;
             }
             objects.activated[o] = 0;
         }
