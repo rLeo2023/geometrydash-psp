@@ -6,6 +6,7 @@
 #include "state.h"
 #include "graphics.h"
 #include "triggers_v2.h"
+#include "objects.h"
 #include "utils/gfx.h"
 #include "easing.h"
 
@@ -33,7 +34,7 @@ float key_float_time = 0.0f;
 
 #define KEY_DEG_TO_RAD (3.14159265358979f / 180.0f)
 
-void key_effect_spawn(float x, float y, int base_tex, int detail_tex,
+static int key_effect_spawn_slot(float x, float y, int base_tex, int detail_tex,
                       int main_channel, int detail_channel,
                       float scale_x, float scale_y,
                       unsigned char flip_x, unsigned char flip_y) {
@@ -62,8 +63,17 @@ void key_effect_spawn(float x, float y, int base_tex, int detail_tex,
         e->detail_channel = detail_channel;
         e->src_obj = -1;
         e->active = true;
-        break;
+        return i;
     }
+    return -1;
+}
+
+void key_effect_spawn(float x, float y, int base_tex, int detail_tex,
+                      int main_channel, int detail_channel,
+                      float scale_x, float scale_y,
+                      unsigned char flip_x, unsigned char flip_y) {
+    key_effect_spawn_slot(x, y, base_tex, detail_tex, main_channel, detail_channel,
+                          scale_x, scale_y, flip_x, flip_y);
 }
 
 void update_key_effect(float delta) {
@@ -123,7 +133,12 @@ void draw_key_effect() {
         // the collectable's group can fade the object out (Fingerdash's counter
         // hides the coins): the burst it left behind must go with it
         float opacity = e->opacity;
-        if (e->src_obj >= 0 && trig2_object_hidden(e->src_obj)) continue;
+        if (e->src_obj >= 0 && e->src_obj < objects.count) {
+            int so = e->src_obj;
+            // (not objects.toggled: a coin is marked toggled the instant it is
+            // picked up, so that would hide the burst itself)
+            if (trig2_object_hidden(so)) continue;
+        }
 
         draw_key_layer(e->base_tex, px, py, e->main_channel, opacity, e->scale_x, e->scale_y);
         draw_key_layer(e->detail_tex, dpx, dpy, e->detail_channel, opacity, e->scale_x, e->scale_y);
@@ -137,16 +152,14 @@ void collectable_effect_spawn(float x, float y, int base_tex, int detail_tex,
                               float detail_x, float detail_y,
                               float scale_x, float scale_y,
                               unsigned char flip_x, unsigned char flip_y, int src_obj) {
-    key_effect_spawn(x, y, base_tex, detail_tex, main_channel, detail_channel,
-                     scale_x, scale_y, flip_x, flip_y);
-    // the just-spawned slot is the last one set active; patch its detail offset
-    for (int i = KEY_EFFECT_POOL_SIZE - 1; i >= 0; i--) {
-        KeyCollectEffect *e = &key_effects[i];
-        if (e->active && e->base_tex == base_tex && e->detail_tex == detail_tex) {
-            e->detail_x = detail_x;
-            e->detail_y = detail_y;
-            e->src_obj = src_obj;
-            break;
-        }
-    }
+    int slot = key_effect_spawn_slot(x, y, base_tex, detail_tex, main_channel, detail_channel,
+                                     scale_x, scale_y, flip_x, flip_y);
+    if (slot < 0) return;
+    // the slot it took, not "the last one that looks like it": two coins of
+    // the same kind in the air are the same texture, and the wrong one was
+    // stamped with the object (so it outlived the group's fade)
+    KeyCollectEffect *e = &key_effects[slot];
+    e->detail_x = detail_x;
+    e->detail_y = detail_y;
+    e->src_obj = src_obj;
 }

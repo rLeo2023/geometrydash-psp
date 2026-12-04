@@ -784,13 +784,13 @@ bool trig2_run(int obj) {
             // watches the item: its group toggles when the count gets there
             for (i = 0; i < MAX_COUNTS && st.counts[i].live; i++);
             if (i < MAX_COUNTS) {
-                // a count trigger saved with item 0 watches item 0 in GD, which
-            // no pickup ever adds to: Fingerdash's (the level's only one) has
-            // 80=0 while every one of its coins carries 80=1, so it would
-            // never fire. The level is a 2.1 one whose pickups all use 1, and
-            // item 0 is what the counter label shows too, so it watches 1
-            st.counts[i] = (CountWatch){ true, (u16)(t->item_id == 0 ? 1 : t->item_id),
-                                             (u16)t->target, t->target_count, t->activate };
+            // item 0 is a real item no pickup ever adds to: GD leaves this
+            // trigger dead, and Fingerdash's is (80=0, target group 1 and
+            // deactivate). Pointing it at item 1 made it fire and switch
+            // group 1 off, which holds the portal decorations at the wave's
+            // end. The counter and the coins run on the instant counts
+                st.counts[i] = (CountWatch){ true, (u16)t->item_id, (u16)t->target,
+                                             t->target_count, t->activate };
                 if (get_item_count(t->item_id) == t->target_count) {
                     st.counts[i].live = false;
                     toggle_group(t->target, t->activate);
