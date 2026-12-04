@@ -146,6 +146,10 @@ void new_checkpoint() {
     set_checkpoint_timer(AUTO_CHECKPOINT_TIME);
 }
 
+#ifdef __PSP__
+extern int psp_rot_probe;
+#endif
+
 void restore_checkpoint() {
     // If auto checkpoints and flying gamemode, remove the pseudo checkpoint
     if (settingsState.autoCheckpoints && player_gamemode_is_flying(&state.old_player) && pseudo_checkpoint_exists) {
@@ -197,6 +201,9 @@ void restore_checkpoint() {
 #endif
 
 #ifdef __PSP__
+#ifdef __PSP__
+    psp_rot_probe = 3;
+#endif
     trig2_restore(check->trig2); // moved groups back, fades, toggles
     memcpy(copy_links, check->copy_links, sizeof(copy_links));
     copy_link_count = check->copy_link_count;

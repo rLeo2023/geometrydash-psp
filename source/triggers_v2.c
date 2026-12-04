@@ -64,6 +64,7 @@ static int get_item_count(int id) {
 }
 #ifdef __PSP__
 extern void psp_log(const char *, ...);
+int psp_rot_probe = 0;
 #endif
 void item_count_add(int id, int delta) {
     if (id < 0 || id > 9999) return;
@@ -189,6 +190,8 @@ typedef struct {
     float rate;
     float total_deg;
     float dur, t, applied_deg;
+    int source_obj;      // the trigger that started it
+    bool from_checkpoint; // a checkpoint brought it back, still running
 } Rotate;
 
 // a count trigger watching an item: it fires when the count gets to its
@@ -843,6 +846,23 @@ bool trig2_run(int obj) {
             return true;
 
         case TRIG_ROTATE:
+            // a checkpoint brought this trigger's rotation back and it is still
+            // running: it must not start a second one. GD's checkpoint holds the
+            // trigger's own state, so touching it again carries on with the turn
+            // already in progress. Starting another one turned the group twice
+            // per frame, which is what made it go faster after a death near it.
+            for (i = 0; i < MAX_ROTATES; i++)
+                if (st.rotates[i].active && st.rotates[i].source_obj == obj &&
+                    st.rotates[i].from_checkpoint) {
+                    st.rotates[i].from_checkpoint = false;
+#ifdef __PSP__
+                    if (psp_rot_probe > 0)
+                        psp_log("ROTARM reuse obj %d group %d t %.2f/%.2f applied %.1f\n",
+                                obj, st.rotates[i].group, st.rotates[i].t,
+                                st.rotates[i].dur, st.rotates[i].applied_deg);
+#endif
+                    return true;
+                }
             // no duration: the turn happens all at once (wiidash does this)
             if (objects.trig_duration[obj] <= 0) {
                 rotate_group(t->target, t->center_group, t->rotate_deg, t->rotate_lock);
@@ -855,8 +875,18 @@ bool trig2_run(int obj) {
                     .active = true, .group = t->target, .center_group = t->center_group,
                     .lock_rotation = t->rotate_lock,
                     .easing = t->easing, .rate = t->rate > 0 ? t->rate : 2.f,
-                    .total_deg = t->rotate_deg, .dur = objects.trig_duration[obj], .t = 0
+                    .total_deg = t->rotate_deg, .dur = objects.trig_duration[obj], .t = 0,
+                    .source_obj = obj, .from_checkpoint = false
                 };
+#ifdef __PSP__
+                if (psp_rot_probe > 0) {
+                    int n = 0;
+                    for (int k = 0; k < MAX_ROTATES; k++)
+                        if (st.rotates[k].active && st.rotates[k].group == t->target) n++;
+                    psp_log("ROTARM new   obj %d group %d center %d dur %.2f (active on this group: %d)\n",
+                            obj, t->target, t->center_group, objects.trig_duration[obj], n);
+                }
+#endif
             }
             return true;
     }
@@ -1166,6 +1196,23 @@ void trig2_restore(const void *snapshot) {
     memcpy(st.spawns, s->spawns, sizeof(st.spawns));
     memcpy(st.pulses, s->pulses, sizeof(st.pulses));
     memcpy(st.rotates, s->rotates, sizeof(st.rotates));
+    // gd3ds marks every buffer a checkpoint restored and still running: the
+    // trigger starts no second one for it (uploadToRotateBuffer's guard)
+    for (int i = 0; i < MAX_ROTATES; i++)
+        st.rotates[i].from_checkpoint = st.rotates[i].active;
+#ifdef __PSP__
+    if (psp_rot_probe > 0) {
+        int n = 0;
+        for (int i = 0; i < MAX_ROTATES; i++) if (st.rotates[i].active) {
+            if (n < 6)
+                psp_log("ROTREST2 obj %d group %d t %.2f/%.2f applied %.1f\n",
+                        st.rotates[i].source_obj, st.rotates[i].group, st.rotates[i].t,
+                        st.rotates[i].dur, st.rotates[i].applied_deg);
+            n++;
+        }
+        psp_log("ROTREST2 live %d\n", n);
+    }
+#endif
     if (has_rotations && s->rot) {
         memcpy(rot_dx, s->rot, sizeof(float) * nobjs);
         memcpy(rot_dy, s->rot + nobjs, sizeof(float) * nobjs);
@@ -1185,10 +1232,25 @@ void trig2_restore(const void *snapshot) {
 
     // the triggers ahead run again (the colors went back too), and so do the
     // collectables: the item counts started over, so a pickup that stays
-    // activated never adds its item again and the counter stalls
+    // activated never adds its item again and the counter stalls.
+    //
+    // A rotate is the one trigger that must not run again. gd3ds keeps its
+    // checkpoint's rotation buffers and marks them `restoredFromCheckpoint`,
+    // and uploadToRotateBuffer drops the new turn when one is still active for
+    // that same trigger object. Arming it again here added a second turn on the
+    // same group, so the part turned twice per frame: the "goes faster" you see
+    // only when dying with a checkpoint inside the zone.
     for (int o = 0; o < nobjs; o++) {
         if (objects.x[o] < state.player.x) continue;
-        if (is_trigger_obj(o)) objects.activated[o] = 0;
+        if (is_trigger_obj(o)) {
+            if (objects.id[o] == TRIG_ROTATE && trig_of && trig_of[o] >= 0) {
+                bool brought_back = false;
+                for (int k = 0; k < MAX_ROTATES && !brought_back; k++)
+                    brought_back = st.rotates[k].active && st.rotates[k].source_obj == o;
+                if (brought_back) continue;
+            }
+            objects.activated[o] = 0;
+        }
         else if (pickup_item && pickup_item[o] >= 0) {
             objects.activated[o] = 0;
             objects.toggled[o] = false;
