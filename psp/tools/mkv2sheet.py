@@ -133,19 +133,6 @@ def main():
             t3s.append(n)
             continue
         if n.startswith('wii:'):
-            # the decorative gradients are NOT taken from wiidash: its PNGs are
-            # padded to one size (20x20 / 30x30), while GD's are trimmed to the
-            # part that shows (14x20, 8x20, 20x30, 12x30...). Drawn padded they
-            # come out the wrong size, which is what makes them look like one
-            # big halo where a run of them tiles a slope. GD's own copies sit
-            # next to this script at their true size.
-            wname = n[4:]
-            gd = os.path.join(HERE, '..', 'gfx2', 'gd_gradients', wname)
-            if 'gradient' in wname and os.path.exists(gd):
-                img = Image.open(gd).convert('RGBA')
-                img.save(os.path.join(work, 'wii_' + wname))
-                t3s.append('wii_' + wname)
-                continue
             img = Image.open(wii[n[4:]]).convert('RGBA')
             img = img.resize((max(1, round(img.width / 2)), max(1, round(img.height / 2))), Image.LANCZOS)
             f = 'wii_' + n[4:]
