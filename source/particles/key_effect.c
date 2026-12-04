@@ -5,6 +5,7 @@
 #include "main.h"
 #include "state.h"
 #include "graphics.h"
+#include "triggers_v2.h"
 #include "utils/gfx.h"
 #include "easing.h"
 
@@ -21,6 +22,7 @@ typedef struct {
     int detail_tex;
     int main_channel;
     int detail_channel;
+    int src_obj;   // the collectable it came from (-1: the key's own)
 
     bool active;
 } KeyCollectEffect;
@@ -58,6 +60,7 @@ void key_effect_spawn(float x, float y, int base_tex, int detail_tex,
         e->detail_tex = detail_tex;
         e->main_channel = main_channel;
         e->detail_channel = detail_channel;
+        e->src_obj = -1;
         e->active = true;
         break;
     }
@@ -117,8 +120,13 @@ void draw_key_effect() {
         float dpx = px + e->detail_x * e->scale_x * state.mirror_mult;
         float dpy = py - e->detail_y * e->scale_y;
 
-        draw_key_layer(e->base_tex, px, py, e->main_channel, e->opacity, e->scale_x, e->scale_y);
-        draw_key_layer(e->detail_tex, dpx, dpy, e->detail_channel, e->opacity, e->scale_x, e->scale_y);
+        // the collectable's group can fade the object out (Fingerdash's counter
+        // hides the coins): the burst it left behind must go with it
+        float opacity = e->opacity;
+        if (e->src_obj >= 0 && trig2_object_hidden(e->src_obj)) continue;
+
+        draw_key_layer(e->base_tex, px, py, e->main_channel, opacity, e->scale_x, e->scale_y);
+        draw_key_layer(e->detail_tex, dpx, dpy, e->detail_channel, opacity, e->scale_x, e->scale_y);
     }
 }
 
@@ -128,7 +136,7 @@ void collectable_effect_spawn(float x, float y, int base_tex, int detail_tex,
                               int main_channel, int detail_channel,
                               float detail_x, float detail_y,
                               float scale_x, float scale_y,
-                              unsigned char flip_x, unsigned char flip_y) {
+                              unsigned char flip_x, unsigned char flip_y, int src_obj) {
     key_effect_spawn(x, y, base_tex, detail_tex, main_channel, detail_channel,
                      scale_x, scale_y, flip_x, flip_y);
     // the just-spawned slot is the last one set active; patch its detail offset
@@ -137,6 +145,7 @@ void collectable_effect_spawn(float x, float y, int base_tex, int detail_tex,
         if (e->active && e->base_tex == base_tex && e->detail_tex == detail_tex) {
             e->detail_x = detail_x;
             e->detail_y = detail_y;
+            e->src_obj = src_obj;
             break;
         }
     }

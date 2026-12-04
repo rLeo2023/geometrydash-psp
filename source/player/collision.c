@@ -1466,7 +1466,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                                          go->texture, detail_tex,
                                          objects.col_channel[obj], objects.detail_col_channel[obj],
                                          dx, dy, OBJ_SCALE(obj), OBJ_SCALE(obj),
-                                         objects.flippedH[obj], objects.flippedV[obj]);
+                                         objects.flippedH[obj], objects.flippedV[obj], obj);
                 objects.toggled[obj] = true;
             }
             break;
