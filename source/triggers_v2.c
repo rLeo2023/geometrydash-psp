@@ -1117,6 +1117,9 @@ typedef struct {
     Group groups[];
 } Snapshot;
 
+#ifdef __PSP__
+extern void psp_log(const char *, ...);
+#endif
 void *trig2_save(void) {
     int n = st.max_group + 1;
     Snapshot *s = malloc(sizeof(Snapshot) + sizeof(Group) * n);
@@ -1137,6 +1140,10 @@ void *trig2_save(void) {
     return s;
 }
 
+#ifdef __PSP__
+int psp_rot_probe = 0;
+#endif
+
 void trig2_restore(const void *snapshot) {
     if (!snapshot) {
         trig2_reset();
@@ -1148,6 +1155,23 @@ void trig2_restore(const void *snapshot) {
     memcpy(st.spawns, s->spawns, sizeof(st.spawns));
     memcpy(st.pulses, s->pulses, sizeof(st.pulses));
     memcpy(st.rotates, s->rotates, sizeof(st.rotates));
+#ifdef __PSP__
+    {
+        extern int psp_rot_probe;
+        if (psp_rot_probe > 0) {
+            psp_rot_probe--;
+            int live = 0;
+            for (int k = 0; k < MAX_ROTATES; k++) if (st.rotates[k].active) {
+                live++;
+                if (live <= 4)
+                    psp_log("ROTREST group %d t %.2f dur %.2f applied %.1f deg %.1f\n",
+                            st.rotates[k].group, st.rotates[k].t, st.rotates[k].dur,
+                            st.rotates[k].applied_deg, st.rotates[k].total_deg);
+            }
+            psp_log("ROTREST total live %d\n", live);
+        }
+    }
+#endif
     if (has_rotations && s->rot) {
         memcpy(rot_dx, s->rot, sizeof(float) * nobjs);
         memcpy(rot_dy, s->rot + nobjs, sizeof(float) * nobjs);
