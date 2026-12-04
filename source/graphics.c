@@ -2617,18 +2617,21 @@ void robots_sheet_need(bool need) {
 // robots.psheet (psp/tools/mkrobots.py): 12 sprites a robot, 3 a part (main
 // color, second color, uncolored extra). The poses' parts are these (the
 // order of robot_part_tex in objects_v2_anim.inc)
-#define ROBOT_SHEET_SPRITES 12
+#define ROBOT_SHEET_SPRITES 16
 static const unsigned char robot_slot_part[ROBOT_PARTS] = { 3, 2, 4, 1, 3, 2, 4 };
 
 void spawn_robot_at(float x, float y, float deg, unsigned char flip_x, unsigned char flip_y,
-                    float scale, u32 p1_color, u32 p2_color, u8 *anim, float t, float robot_fire_scale) {
-    spawn_robot_id_at(selected_robot, x, y, deg, flip_x, flip_y, scale, p1_color, p2_color, anim, t, robot_fire_scale);
+                    float scale, u32 p1_color, u32 p2_color, u32 glow_color, bool glow,
+                    u8 *anim, float t, float robot_fire_scale) {
+    spawn_robot_id_at(selected_robot, x, y, deg, flip_x, flip_y, scale, p1_color, p2_color,
+                      glow_color, glow, anim, t, robot_fire_scale);
 }
 
 // the robot posed: its parts' second color, the main one over it and the
 // extra over both
 void spawn_robot_id_at(int id, float x, float y, float deg, unsigned char flip_x, unsigned char flip_y,
-                       float scale, u32 p1_color, u32 p2_color, u8 *anim, float t, float robot_fire_scale) {
+                       float scale, u32 p1_color, u32 p2_color, u32 glow_color, bool glow,
+                       u8 *anim, float t, float robot_fire_scale) {
     // without the robots' sheet, the first one (from the 2.0 objects' sheet)
     bool own = robotSheet && id >= 1 && id <= ROBOT_COUNT;
     if (!own && !spriteSheetV2) return;
@@ -2651,7 +2654,11 @@ void spawn_robot_id_at(int id, float x, float y, float deg, unsigned char flip_x
     int fy = flip_y ? -1 : 1;
     bool turned = (fx * fy) < 0;
     u32 colors[2] = { p1_color, p2_color };
+    // with glow, every part's glow behind the whole robot first (a ghost copy,
+    // no second color, has none)
+    bool glow_pass = glow && own && p2_color;
 
+  for (int pass = glow_pass ? 0 : 1; pass < 2; pass++) {
     for (int i = 0; i < ROBOT_PARTS; i++) {
         const AnimPose *p = &robot_anims[a].poses[f * ROBOT_PARTS + i];
         const AnimPose *q = &robot_anims[a].poses[g * ROBOT_PARTS + i];
@@ -2667,6 +2674,21 @@ void spawn_robot_id_at(int id, float x, float y, float deg, unsigned char flip_x
         // y up in the plist, down on screen; turned like the whole robot
         float sx_ = x + (px * cos_r + py * sin_r) * scale;
         float sy_ = y + (px * sin_r - py * cos_r) * scale;
+
+        if (pass == 0) {
+            C2D_Sprite spr = { 0 };
+            C2D_ImageTint tint;
+            C2D_SpriteFromSheet(&spr, robotSheet,
+                                (id - 1) * ROBOT_SHEET_SPRITES + (robot_slot_part[i] - 1) * 4 + 3);
+            C2D_SpriteSetCenter(&spr, 0.5f, 0.5f);
+            C3D_TexSetFilter(spr.image.tex, GPU_LINEAR, GPU_LINEAR);
+            C2D_SpriteSetPos(&spr, sx_, sy_);
+            C2D_SpriteSetScale(&spr, scale * psx * fx, scale * psy * fy);
+            C2D_SpriteSetRotation(&spr, rad + C3D_AngleFromDegrees(turned ? -prot : prot));
+            C2D_PlainImageTint(&tint, (glow_color & 0x00FFFFFF) | (p1_color & 0xFF000000), 1.0f);
+            C2D_DrawSpriteTinted(&spr, &tint);
+            continue;
+        }
 
         // the second color under the main one (a ghost copy: p2_color 0, only the main)
         int first = p2_color ? 1 : 0, last = (own && p2_color) ? -1 : 0;
@@ -2707,6 +2729,7 @@ void spawn_robot_id_at(int id, float x, float y, float deg, unsigned char flip_x
             C2D_DrawSpriteTinted(&spr, &tint);
         }
     }
+  }
 }
 
 // spiders.psheet (psp/tools/mkspiders.py): 16 sprites a spider, 4 a part (main,
@@ -2757,9 +2780,45 @@ void spawn_spider_id_at(int id, float x, float y, float deg, unsigned char flip_
     const SpiderFrame *frame = &spider_anims[a].frames[f];
     const SpiderFrame *nframe = &spider_anims[a].frames[g];
 
+    // two passes, as wiidash draws it: every part's glow behind the whole
+    // spider first, or a front part's glow painted over the legs behind it
+    for (int pass = glow ? 0 : 1; pass < 2; pass++)
     for (int i = 0; i < frame->part_count; i++) {
         const SpiderPose *p = &frame->parts[i];
         const SpiderPose *q = &nframe->parts[i];
+        if (pass == 0) {
+            // the glow pass: one sprite a part, no second color, no extra
+            const SpiderPose *gp = p;
+            float gpx = (gp->px + (q->px - gp->px) * k) * 2.f * fx;
+            float gpy = (gp->py + (q->py - gp->py) * k) * 2.f * fy;
+            float gpsx = gp->sx + (q->sx - gp->sx) * k;
+            float gpsy = gp->sy + (q->sy - gp->sy) * k;
+            float gd = q->rot - gp->rot;
+            if (gd > 180.f) gd -= 360.f;
+            if (gd < -180.f) gd += 360.f;
+            float gprot = gp->rot + gd * k;
+            int gpart = gp->tex_part;
+            if (gpart < 0 || gpart > 3) continue;
+            float gx_ = x + (gpx * cos_r + gpy * sin_r) * scale;
+            float gy_ = y + (gpx * sin_r - gpy * cos_r) * scale;
+            C2D_Sprite spr = { 0 };
+            C2D_ImageTint tint;
+            C2D_SpriteFromSheet(&spr, spiderSheet, (id - 1) * 16 + gpart * 4 + 3);
+            C2D_SpriteSetCenter(&spr, 0.5f, 0.5f);
+            C3D_TexSetFilter(spr.image.tex, GPU_LINEAR, GPU_LINEAR);
+            float offx = spider_part_off[id - 1][gpart][3][0] * fx;
+            float offy = spider_part_off[id - 1][gpart][3][1] * fy;
+            float partRad = rad + C3D_AngleFromDegrees(turned ? -gprot : gprot);
+            float pr_c = cosf(partRad), pr_s = sinf(partRad);
+            C2D_SpriteSetPos(&spr, gx_ + (offx * pr_c + offy * pr_s) * scale,
+                                  gy_ + (offx * pr_s - offy * pr_c) * scale);
+            C2D_SpriteSetScale(&spr, (gpsx < 0 ? -1.f : 1.f) * scale * fx,
+                                     (gpsy < 0 ? -1.f : 1.f) * scale * fy);
+            C2D_SpriteSetRotation(&spr, partRad);
+            C2D_PlainImageTint(&tint, (glow_color & 0x00FFFFFF) | (p1_color & 0xFF000000), 1.0f);
+            C2D_DrawSpriteTinted(&spr, &tint);
+            continue;
+        }
         // the spider's poses are the 2.1 data at its half scale (the port's robot
         // poses are the same data doubled), so the position is doubled here too
         float px = (p->px + (q->px - p->px) * k) * 2.f * fx;
@@ -2779,9 +2838,8 @@ void spawn_spider_id_at(int id, float x, float y, float deg, unsigned char flip_
         // gd3ds-2.1 draws a part's second color layer (j1) first and its main (j0)
         // over it (the realIndex 0<->1 swap): the same order here
         static const int layer_order[4] = { 1, 0, 2, 3 };
-        for (int li = 0; li < 4; li++) {
+        for (int li = 0; li < 3; li++) {
             int layer = layer_order[li];
-            if (layer == 3 && !glow) continue;
             int rel = (id - 1) * 16 + part * 4 + layer;
             C2D_Sprite spr = { 0 };
             C2D_ImageTint tint;

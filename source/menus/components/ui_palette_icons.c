@@ -21,8 +21,8 @@ static void ui_palette_icons_draw(UIElement* e, UITransform *transform) {
     bool glow_enabled = (player_glow_enabled || ((p1_color.r | p1_color.g | p1_color.b) == 0));
     
 #ifdef __PSP__
-    // and the robot after the wave
-    int count = GAMEMODE_COUNT + 1;
+    // the robot and the spider after the wave
+    int count = GAMEMODE_COUNT + 2;
 #else
     int count = GAMEMODE_COUNT;
 #endif
@@ -39,7 +39,19 @@ static void ui_palette_icons_draw(UIElement* e, UITransform *transform) {
             transform->y, 0, 0, 0, transform->scaleX,
             C2D_Color32(p1_color.r, p1_color.g, p1_color.b, 255),
             C2D_Color32(p2_color.r, p2_color.g, p2_color.b, 255),
-            &anim, robot_t, 0.f);
+            0, false, &anim, robot_t, 0.f);
+    }
+    {
+        // the spider after the robot (a gamemode of its own in 2.1, so it is
+        // not in icons[] and spawn_icon_at cannot draw it)
+        static float spider_t;
+        u8 anim = SPIDER_ANIM_IDLE;
+        spider_t += DT;
+        spawn_spider_at(x + (ICON_WIDTH + palette_icons->spacing) * transform->scaleX * (GAMEMODE_COUNT + 1),
+            transform->y, 0, 0, 0, transform->scaleX,
+            C2D_Color32(p1_color.r, p1_color.g, p1_color.b, 255),
+            C2D_Color32(p2_color.r, p2_color.g, p2_color.b, 255),
+            C2D_Color32(glow_color.r, glow_color.g, glow_color.b, 255), false, &anim, spider_t);
     }
 #endif
 

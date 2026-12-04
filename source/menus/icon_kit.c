@@ -428,7 +428,8 @@ void icon_kit_loop() {
                     spawn_robot_at(200, icon_y, 0, 0, 0, icon_scale,
                         C2D_Color32(p1_color.r, p1_color.g, p1_color.b, 255),
                         C2D_Color32(p2_color.r, p2_color.g, p2_color.b, 255),
-                        &anim, robot_t, 0.f);
+                        C2D_Color32(glow_color.r, glow_color.g, glow_color.b, 255),
+                        glow_enabled, &anim, robot_t, 0.f);
                 } else if (last_displayed_gamemode == SPIDER) {
                     // the spider isn't in icons[] (that's the 5 original
                     // gamemodes): spawn_icon_at read past its end

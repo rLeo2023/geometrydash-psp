@@ -1396,7 +1396,12 @@ void update_p1_trail(Player *player, int player_id) {
     // whose frames cover twice the ground) a fixed time left holes between
     // copies. Placed along the frame's segment, so a 30 fps or 3x frame still
     // gets them evenly spaced
-    #define P1_TRAIL_SPACING 7.5f
+    // GD's ghost trail snaps a copy every 0.05 s: as distance, the speed's
+    // 0.05 s of travel (7.5 units was fixed, so at 4x the copies spread far
+    // apart and the trail broke into separate puffs)
+    #define P1_TRAIL_INTERVAL 0.05f
+    float P1_TRAIL_SPACING = player_speeds[state.speed] * P1_TRAIL_INTERVAL;
+    if (P1_TRAIL_SPACING < 4.f) P1_TRAIL_SPACING = 4.f;
     static float since_spawn[2], last_x[2], last_y[2];
     float dx = player->x - last_x[player_id];
     float dy = player->y - last_y[player_id];
@@ -1478,7 +1483,7 @@ void draw_p1_trail(Player *player, int player_id) {
                 u8 anim = trail_data->robot_anim;
                 spawn_robot_at(get_mirror_x(calc_x, state.mirror_factor), calc_y, 0,
                                flip_x, trail_data->upside_down, trail_data->scale,
-                               color, 0, &anim, trail_data->robot_anim_t, 0.f);
+                               color, 0, 0, false, &anim, trail_data->robot_anim_t, 0.f);
                 continue;
             }
 #endif
@@ -1670,7 +1675,9 @@ void draw_player(Player *player) {
             }
             if (player->robot) {
                 spawn_robot_at(calc_x_mirror, calc_y, 0, flip_x, player->upside_down, scale,
-                               primary_color, secondary_color, &player->robot_anim, player->robot_anim_t,
+                               primary_color, secondary_color,
+                               C2D_Color32(glow_color.r, glow_color.g, glow_color.b, 255), glow_enabled,
+                               &player->robot_anim, player->robot_anim_t,
                                player->robot_fire_visible ? player->robot_fire_scale : 0.f);
                 break;
             }

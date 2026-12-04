@@ -6,10 +6,12 @@ Each robot (icons/robot_NN.plist/png, the standard resolution) has four parts,
 each in the main color, the second color and, for some, an uncolored extra.
 They go in one sheet, ROBOT_SPRITES per robot, in this order:
 
-    (robot - 1) * 12 + (part - 1) * 3 + layer     layer 0 main, 1 second, 2 extra
+    (robot - 1) * 16 + (part - 1) * 4 + layer   0 main, 1 second, 2 extra, 3 glow
 
-(a missing extra is an empty pixel). Each part back at its untrimmed size, so
-it centers like GD draws it (mkv2sheet.cut).
+(a missing layer is an empty pixel). Each part back at its untrimmed size, so
+it centers like GD draws it (mkv2sheet.cut). The glow was left out, so the
+icon kit's GLOW tab did nothing for a robot: it is a fourth layer here, the
+way the spiders' sheet has one.
 
 Usage: mkrobots.py <GD Resources folder> <work folder> <out.psheet>
 """
@@ -26,7 +28,7 @@ from mkv2sheet import cut  # noqa: E402
 
 # the first ones only (GD has 68): the same as ROBOT_COUNT in source/icons.h
 ROBOTS = 25
-LAYERS = ('_001', '_2_001', '_extra_001')
+LAYERS = ('_001', '_2_001', '_extra_001', '_glow_001')
 
 
 def main():

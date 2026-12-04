@@ -1119,10 +1119,16 @@ void trig2_restore(const void *snapshot) {
     npulsed = 0;
     place_objects();
 
-    // the triggers ahead run again (the colors went back too)
+    // the triggers ahead run again (the colors went back too), and so do the
+    // collectables: the item counts started over, so a pickup that stays
+    // activated never adds its item again and the counter stalls
     for (int o = 0; o < nobjs; o++) {
-        if (is_trigger_obj(o) && objects.x[o] >= state.player.x)
+        if (objects.x[o] < state.player.x) continue;
+        if (is_trigger_obj(o)) objects.activated[o] = 0;
+        else if (pickup_item && pickup_item[o] >= 0) {
             objects.activated[o] = 0;
+            objects.toggled[o] = false;
+        }
     }
 }
 
