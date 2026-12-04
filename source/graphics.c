@@ -908,7 +908,8 @@ key was worked out inside the sort: both re-read the object and its
 definition there, long after the cache had let them go. Done here, right
 where the sprite is made, that data is still in it.
 */
-static void set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channel) {
+// returns false when the sprite would be fully invisible (skip sort/draw)
+static bool set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channel) {
     int col_channel = vo->col_channel;
 
     ColorChannel col;
@@ -1045,7 +1046,15 @@ static void set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
 #ifdef __PSP__
     vo->skey = compute_sort_key(vo);
     vo->blend = col.blending;
+    {
+        u32 tint = vo->tint.corners[0].color;
+        if ((tint >> 24) == 0) return false;
+        if ((tint & 0xffffff) == 0 && col.blending) return false;
+    }
+#else
+    (void)base_channel;
 #endif
+    return true;
 }
 
 // the color channel of one object, looked for once per color type (the
@@ -1191,9 +1200,10 @@ void spawn_object_at(
         vo->col_type = get_color_type(obj, obj->color_type);
         vo->opacity = obj->opacity;
         vo->col_channel = chan_of_cached(chan_of, vo->col_type, obj_game, obj);
-        viewable_objects_ptr[sprite_count] = vo;
-        sprite_count++;
-        set_sprite_tint(vo, obj_opacity, base_channel);
+        if (set_sprite_tint(vo, obj_opacity, base_channel)) {
+            viewable_objects_ptr[sprite_count] = vo;
+            sprite_count++;
+        }
 
     }
 
@@ -1216,9 +1226,10 @@ void spawn_object_at(
         vo->col_type = COLOR_TYPE_BASE;
         vo->opacity = obj->opacity;
         vo->col_channel = get_glow_channel(obj_game);
-        viewable_objects_ptr[sprite_count] = vo;
-        sprite_count++;
-        set_sprite_tint(vo, obj_opacity, base_channel);
+        if (set_sprite_tint(vo, obj_opacity, base_channel)) {
+            viewable_objects_ptr[sprite_count] = vo;
+            sprite_count++;
+        }
 
     }
 
@@ -1303,9 +1314,10 @@ void spawn_object_at(
             // background-light for every monster glow
             if (c->color_type == COLOR_TYPE_GLOW) vo->col_channel = get_glow_channel(obj_game);
 #endif
-            viewable_objects_ptr[sprite_count] = vo;
-            sprite_count++;
-            set_sprite_tint(vo, obj_opacity, base_channel);
+            if (set_sprite_tint(vo, obj_opacity, base_channel)) {
+                viewable_objects_ptr[sprite_count] = vo;
+                sprite_count++;
+            }
         }
     }
 }
