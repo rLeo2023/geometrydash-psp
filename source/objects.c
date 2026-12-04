@@ -2073,7 +2073,7 @@ const GameObject game_objects[GAME_OBJECT_COUNT] = {
     { 320, -1, 0.00, 0.00, 3, 9, 1007, COLOR_TYPE_DETAIL, 1, 1.00, 0, NULL, NULL },
     { 294, -1, 0.00, -3.00, 3, 9, 1007, COLOR_TYPE_DETAIL, 1, 1.00, 0, NULL, NULL },
     { 295, -1, 0.00, 0.00, 3, 9, 1007, COLOR_TYPE_DETAIL, 1, 1.00, 0, NULL, NULL },
-    { 201, -1, 0.00, 0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL },
+    { 296, -1, 0.00, -7.00, 3, 9, 1007, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL },
     { 859, -1, 1.00, 0.00, 5, 10, 0, COLOR_TYPE_WHITE, 0, 1.00, 1, children_286, hitbox_286, 0 }, /* 286 DUAL_PORTAL */
     { 861, -1, 1.00, 0.00, 5, 10, 0, COLOR_TYPE_WHITE, 0, 1.00, 1, children_287, hitbox_287, 0 }, /* 287 SINGLE_PORTAL */
     { -1, -1, 0.0f, 0.0f, 0, 0, 0, 0, 0, 1.f, 0, NULL, NULL },

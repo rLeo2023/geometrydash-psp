@@ -1152,6 +1152,11 @@ void trig2_restore(const void *snapshot) {
         memcpy(rot_dx, s->rot, sizeof(float) * nobjs);
         memcpy(rot_dy, s->rot + nobjs, sizeof(float) * nobjs);
         memcpy(rot_ang, s->rot + 2 * nobjs, sizeof(float) * nobjs);
+        // the sprites' own angle comes from the offsets (place_objects does it
+        // too, but only for objects a group moves: one that was turned and then
+        // had its group left alone kept the old angle)
+        for (int o = 0; o < nobjs; o++)
+            if (orig_rot) objects.rotation[o] = orig_rot[o] + rot_ang[o];
     }
     st.npulses = s->npulses;
     if (st.npulses < 0) st.npulses = 0;
@@ -1170,7 +1175,19 @@ void trig2_restore(const void *snapshot) {
     // activated never adds its item again and the counter stalls
     for (int o = 0; o < nobjs; o++) {
         if (objects.x[o] < state.player.x) continue;
-        if (is_trigger_obj(o)) objects.activated[o] = 0;
+        if (is_trigger_obj(o)) {
+            // a rotate the snapshot brought back is still turning from where it
+            // was: arming it again restarted the whole turn over the already
+            // turned objects, so the part span twice as fast after a death
+            if (objects.id[o] == TRIG_ROTATE && trig_of && trig_of[o] >= 0) {
+                int g = trigs[trig_of[o]].target;
+                bool live = false;
+                for (int k = 0; k < MAX_ROTATES && !live; k++)
+                    live = st.rotates[k].active && st.rotates[k].group == g;
+                if (live) continue;
+            }
+            objects.activated[o] = 0;
+        }
         else if (pickup_item && pickup_item[o] >= 0) {
             objects.activated[o] = 0;
             objects.toggled[o] = false;
