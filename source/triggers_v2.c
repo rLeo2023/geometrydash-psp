@@ -612,6 +612,8 @@ static void run_spawn(int g);
 // (spawn: turning a group on also fires its spawn-only triggers, as GD's
 // toggleGroup does. Fingerdash's counter depends on it: its instant counts
 // turn on group 225, which holds only a spawn trigger, nothing else)
+static bool spawn_running;
+
 static void toggle_group_ex(int g, bool on, bool spawn) {
     if (g <= 0 || g >= MAX_GROUP || !gm_data) return;
     st.groups[g].off = !on;
@@ -622,7 +624,12 @@ static void toggle_group_ex(int g, bool on, bool spawn) {
             off |= st.groups[og_data[og_start[o] + k]].off;
         objects.toggled[o] = off;
     }
-    if (on && spawn) run_spawn(g);
+    // a spawn trigger can turn on a group that spawns again: gd3ds guards it
+    if (on && spawn && !spawn_running) {
+        spawn_running = true;
+        run_spawn(g);
+        spawn_running = false;
+    }
 }
 
 static void toggle_group(int g, bool on) {
