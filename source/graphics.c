@@ -2216,11 +2216,17 @@ void draw_objects() {
         } else {
 #ifdef __PSP__
             // the texts at the player's layer: over what is behind it
-            draw_text_objects();
+            draw_text_objects(false);
 #endif
             draw_player_graphics();
         }
     }
+
+#ifdef __PSP__
+    // the texts in front of the player, over the objects already drawn
+    change_blending(false);
+    draw_text_objects(true);
+#endif
 
     change_blending(true);
     drawParticleSystem(&slow_speed_particles, 0, 0, 1.f);
@@ -2524,13 +2530,17 @@ void text_object_add_counter(int obj, int item_id, float scale_x, float scale_y)
 
 // drawn with the level's font (kA18), in their channel (white if none), with
 // their groups' alpha and moves and the fade at the screen's edges
-void draw_text_objects(void) {
+void draw_text_objects(bool front) {
     const Charset *font = level_font ? level_font : &bigFont_fontCharset;
     C2D_SpriteSheet *sheet = (loaded_level_font > 0 && level_font_sheet) ? &level_font_sheet : &bigFont_sheet;
 
     for (int i = 0; i < text_obj_count; i++) {
         int obj = text_objs[i].obj;
         if (objects.toggled[obj]) continue;
+        // in front of the player (a counter's zlayer is 5) or behind it: the
+        // only call used to be at the player's layer, so a counter placed
+        // behind blocks was drawn under them and never showed
+        if ((objects.zlayer[obj] >= 5) != front) continue;
 
         float calc_x = objects.x[obj] - state.camera_x;
         float calc_y = SCREEN_HEIGHT - (objects.y[obj] - state.camera_y);

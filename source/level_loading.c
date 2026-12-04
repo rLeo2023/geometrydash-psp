@@ -1643,6 +1643,15 @@ void set_color_channels() {
             case CHANNEL_P1:
             case CHANNEL_P2:
                 break;
+#ifdef __PSP__
+            // GD's own black, white and lighter (1010-1012): fixed colors.
+            // Levels save them too, as a placeholder white, which GD ignores
+            // (Fingerdash's: its black monsters and bat came out white)
+            case CHANNEL_V2_BLACK:
+            case CHANNEL_V2_WHITE:
+            case CHANNEL_V2_LIGHTER:
+                break;
+#endif
 
             default:
 #ifdef __PSP__

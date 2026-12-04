@@ -194,7 +194,7 @@ void spiders_sheet_need(bool need);
 void text_objects_clear(void);
 void text_object_add(int obj, const char *b64, float scale_x, float scale_y);
 void text_object_add_counter(int obj, int item_id, float scale_x, float scale_y);
-void draw_text_objects(void);
+void draw_text_objects(bool front);
 #endif
 void spawn_icon_at(
     int gamemode,
