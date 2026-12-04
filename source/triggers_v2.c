@@ -183,8 +183,7 @@ typedef struct {
 typedef struct {
     bool active;
     u16 group;
-    u16 center_group;
-    int center_obj;      // resolved: single object in center group, or -1
+    u16 center_group;    // 71, read live: a group, not one object
     bool lock_rotation;  // don't rotate objects' own angle
     u8 easing;
     float rate;
@@ -580,19 +579,39 @@ static void move_group(int g, float dx, float dy) {
 
 // rotate a group's objects around (cx,cy) by ddeg degrees.
 // GD 2.1: position rotates by -angleDelta (screen coords), sprite rotation by +angleDelta.
-static void rotate_group(int g, float cx, float cy, float ddeg, bool lock_rotation) {
+// turns group g around the center group's object, read live: GD's rotate
+// trigger names a group (71), not an object, and that group can hold many
+// (Fingerdash's rotate target 7 turns around a group of 5, 21 around 191).
+// Taking its single object and giving up when there was not exactly one left
+// those turns doing nothing at all.
+static void rotate_group(int g, int center, float ddeg, bool lock_rotation) {
     if (!ddeg || g <= 0 || g >= MAX_GROUP || !gm_data || !has_rotations) return;
+    bool has_center = false;
+    float cx = 0, cy = 0;
+    if (center > 0 && center < MAX_GROUP) {
+        for (int i = gm_start[center]; i < gm_start[center + 1]; i++) {
+            int o = gm_data[i];
+            if (is_trigger_obj(o)) continue;
+            cx = objects.x[o];
+            cy = objects.y[o];
+            has_center = true;
+            break;
+        }
+    }
     float rad = -ddeg * (3.14159265f / 180.f);
     float c = cosf(rad), s = sinf(rad);
     for (int i = gm_start[g]; i < gm_start[g + 1]; i++) {
         int o = gm_data[i];
         if (is_trigger_obj(o)) continue;
         float ox = objects.x[o], oy = objects.y[o];
-        float dx = ox - cx, dy = oy - cy;
-        float nx = cx + dx * c - dy * s;
-        float ny = cy + dx * s + dy * c;
-        objects.x[o] = nx;
-        objects.y[o] = ny;
+        float nx = ox, ny = oy;
+        if (has_center) {
+            float dx = ox - cx, dy = oy - cy;
+            nx = cx + dx * c - dy * s;
+            ny = cy + dx * s + dy * c;
+            objects.x[o] = nx;
+            objects.y[o] = ny;
+        }
         // kept as an offset, the way the groups' moves are: baking it into
         // orig_x lost it on every checkpoint restore
         rot_dx[o] += nx - ox;
@@ -824,17 +843,17 @@ bool trig2_run(int obj) {
             return true;
 
         case TRIG_ROTATE:
+            // no duration: the turn happens all at once (wiidash does this)
+            if (objects.trig_duration[obj] <= 0) {
+                rotate_group(t->target, t->center_group, t->rotate_deg, t->rotate_lock);
+                return true;
+            }
             for (i = 0; i < MAX_ROTATES && st.rotates[i].active; i++);
             if (i == MAX_ROTATES) return true;
             {
-                int center_obj = -1;
-                if (t->center_group > 0 && t->center_group < MAX_GROUP && gm_data) {
-                    int s = gm_start[t->center_group], e = gm_start[t->center_group + 1];
-                    if (e - s == 1) center_obj = gm_data[s]; // single center object
-                }
                 st.rotates[i] = (Rotate){
                     .active = true, .group = t->target, .center_group = t->center_group,
-                    .center_obj = center_obj, .lock_rotation = t->rotate_lock,
+                    .lock_rotation = t->rotate_lock,
                     .easing = t->easing, .rate = t->rate > 0 ? t->rate : 2.f,
                     .total_deg = t->rotate_deg, .dur = objects.trig_duration[obj], .t = 0
                 };
@@ -941,9 +960,8 @@ void trig2_update(float dt) {
         float target_deg = r->total_deg * eased;
         float ddeg = target_deg - r->applied_deg;
         r->applied_deg = target_deg;
-        if (ddeg != 0.f && r->center_obj >= 0 && r->center_obj < nobjs) {
-            rotate_group(r->group, objects.x[r->center_obj], objects.y[r->center_obj], ddeg, r->lock_rotation);
-        }
+        if (ddeg != 0.f)
+            rotate_group(r->group, r->center_group, ddeg, r->lock_rotation);
         if (prog >= 1.f) r->active = false;
     }
 
