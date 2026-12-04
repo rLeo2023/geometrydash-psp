@@ -1483,6 +1483,10 @@ int compare_coins(const void *a, const void *b) {
     return objects.x[*c1] - objects.x[*c2];
 }
 
+#ifdef __PSP__
+extern int psp_counter_probe;
+#endif
+
 int parse_string(const char *levelString) {
     int sectionCount = 0;
 
@@ -1610,6 +1614,9 @@ int parse_string(const char *levelString) {
     }
 
 #ifdef __PSP__
+#ifdef __PSP__
+    psp_counter_probe = 200;
+#endif
     trig2_level_loaded();
 #endif
     

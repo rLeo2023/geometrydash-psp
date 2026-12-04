@@ -2565,6 +2565,10 @@ void text_object_add_counter(int obj, int item_id, float scale_x, float scale_y)
 
 // drawn with the level's font (kA18), in their channel (white if none), with
 // their groups' alpha and moves and the fade at the screen's edges
+#ifdef __PSP__
+int psp_counter_probe = 0;
+#endif
+
 void draw_text_objects(bool front) {
     const Charset *font = level_font ? level_font : &bigFont_fontCharset;
     C2D_SpriteSheet *sheet = (loaded_level_font > 0 && level_font_sheet) ? &level_font_sheet : &bigFont_sheet;
@@ -2588,6 +2592,17 @@ void draw_text_objects(bool front) {
         float opacity = col.alpha * (1.f / 255.f);
         trig2_object_color(obj, COLOR_TYPE_BASE, &col.color, &opacity);
         int alpha = get_obj_opacity(obj, calc_x) * opacity;
+#ifdef __PSP__
+        if (text_objs[i].counter_item >= 0) {
+            extern int psp_counter_probe;
+            if (psp_counter_probe > 0) psp_counter_probe--;
+            if (psp_counter_probe >= 0)
+                psp_log("CTRLBL id %d item %d x %.0f y %.0f front %d zl %d alpha %d txt '%s'\n",
+                        objects.id[obj], text_objs[i].counter_item, calc_x, calc_y, front,
+                        objects.zlayer[obj], alpha,
+                        text_objs[i].counter_item >= 0 ? item_count_text(text_objs[i].counter_item) : "?");
+        }
+#endif
         if (alpha <= 0) continue;
 
         change_blending(col.blending);
