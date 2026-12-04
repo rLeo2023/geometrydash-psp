@@ -1234,21 +1234,14 @@ void trig2_restore(const void *snapshot) {
     // collectables: the item counts started over, so a pickup that stays
     // activated never adds its item again and the counter stalls.
     //
-    // A rotate is the one trigger that must not run again. gd3ds keeps its
-    // checkpoint's rotation buffers and marks them `restoredFromCheckpoint`,
-    // and uploadToRotateBuffer drops the new turn when one is still active for
-    // that same trigger object. Arming it again here added a second turn on the
-    // same group, so the part turned twice per frame: the "goes faster" you see
-    // only when dying with a checkpoint inside the zone.
+    // A rotate is state, not an event: what it did lives in rot_dx/rot_dy/
+    // rot_ang, which the snapshot just put back. It must never run again on a
+    // restore: one that already ran would apply its turn a second time on top
+    // of the one the snapshot restored.
     for (int o = 0; o < nobjs; o++) {
         if (objects.x[o] < state.player.x) continue;
         if (is_trigger_obj(o)) {
-            if (objects.id[o] == TRIG_ROTATE && trig_of && trig_of[o] >= 0) {
-                bool brought_back = false;
-                for (int k = 0; k < MAX_ROTATES && !brought_back; k++)
-                    brought_back = st.rotates[k].active && st.rotates[k].source_obj == o;
-                if (brought_back) continue;
-            }
+            if (objects.id[o] == TRIG_ROTATE) continue;
             objects.activated[o] = 0;
         }
         else if (pickup_item && pickup_item[o] >= 0) {
