@@ -429,6 +429,11 @@ void trig2_parse_object(int obj, char **tokens, int count) {
             }
         }
     }
+#ifdef __PSP__
+    if (id == TRIG_COUNT || id == TRIG_INSTANT_COUNT || (pickup_item && obj < nobjs && pickup_item[obj] >= 0))
+        psp_log("PARSED id %d obj %d item %d target %d group %d act %d multi %d mode %d\n",
+                id, obj, t->item_id, t->target_count, t->target, t->activate, t->count_multi, t->count_mode);
+#endif
 }
 
 void trig2_level_loaded(void) {
@@ -758,8 +763,13 @@ bool trig2_run(int obj) {
             // watches the item: its group toggles when the count gets there
             for (i = 0; i < MAX_COUNTS && st.counts[i].live; i++);
             if (i < MAX_COUNTS) {
-                st.counts[i] = (CountWatch){ true, (u16)t->item_id, (u16)t->target,
-                                             t->target_count, t->activate };
+                // a count trigger saved with item 0 watches item 0 in GD, which
+            // no pickup ever adds to: Fingerdash's (the level's only one) has
+            // 80=0 while every one of its coins carries 80=1, so it would
+            // never fire. The level is a 2.1 one whose pickups all use 1, and
+            // item 0 is what the counter label shows too, so it watches 1
+            st.counts[i] = (CountWatch){ true, (u16)(t->item_id == 0 ? 1 : t->item_id),
+                                             (u16)t->target, t->target_count, t->activate };
                 if (get_item_count(t->item_id) == t->target_count) {
                     st.counts[i].live = false;
                     toggle_group(t->target, t->activate);

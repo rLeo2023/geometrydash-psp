@@ -1032,6 +1032,10 @@ static void set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
     }
 
     int real_opacity = obj_opacity * opacity;
+#ifdef __PSP__
+    // the objects' glow, added over the screen, was much stronger than GD's
+    if (vo->layer == 1) real_opacity = real_opacity * 3 / 5;
+#endif
 
     // Set opacity here
     if (vo->layer == 0) objects.opacity[game_object] = real_opacity / 255.f;
