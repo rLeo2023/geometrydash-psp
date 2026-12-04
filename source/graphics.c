@@ -1417,7 +1417,9 @@ void sort_viewable_objects(SpriteObject **objects, int count) {
             SpriteObject *cur = objects[i];
             uint32_t key = make_sort_key(cur);
             int j = i - 1;
-            while (j >= 0 && make_sort_key(objects[j]) > key) {
+            while (j >= 0) {
+                uint32_t kj = make_sort_key(objects[j]);
+                if (kj <= key) break;
                 objects[j + 1] = objects[j];
                 j--;
             }

@@ -468,14 +468,21 @@ static inline bool is_trigger_object(int obj) {
 void handle_triggers() {
     trigger_count = 0;
     int cam_sx = (int)((state.player.x) / SECTION_SIZE);
+    // triggers only matter around the player/camera; scanning the whole level
+    // height every frame walks thousands of empty section slots for nothing
+    int cam_sy = (int)((state.camera_y - LEVEL_Y_OFFSET) / SECTION_SIZE);
+    int sy_min = cam_sy - 6;
+    int sy_max = cam_sy + 10;
+    if (sy_min < -4) sy_min = -4;
+    int sy_limit = (int)(MAX_LEVEL_HEIGHT / SECTION_SIZE);
+    if (sy_max > sy_limit) sy_max = sy_limit;
     
     for (int sx = -1; sx < 1; sx++) {
-        for (int sy = -(400 / SECTION_SIZE); sy <= MAX_LEVEL_HEIGHT / SECTION_SIZE; sy++) {
+        for (int sy = sy_min; sy <= sy_max; sy++) {
             int sec_x = cam_sx + sx;
-            int sec_y = sy;
             if (sec_x < 0) continue;
 
-            Section *sec = get_section(sec_x, sec_y);
+            Section *sec = get_section(sec_x, sy);
             for (int i = 0; i < sec->object_count; i++) {
                 int obj = sec->objects[i];
 
