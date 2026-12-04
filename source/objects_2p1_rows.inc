@@ -465,21 +465,21 @@
     { 3653, -1, 0.00, 0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children1793, NULL, 1 }, /* 1793 */
     { -1, 45, 0.00, 5.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 2, children1794, NULL, 1 }, /* 1794 */
     { 3654, -1, 0.00, 0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1795 */
-    { -1, -1, 0.00, 5.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 2, children1796, NULL, 1 }, /* 1796 */
+    { 3111, -1, -15.00, 0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 3, children1796, NULL, 0 }, /* 1796 */
     { 3655, -1, 0.00, 0.00, 3, 9, 1004, COLOR_TYPE_BASE, 0, 1.00, 2, children1797, NULL, 1 }, /* 1797 */
     { 112, 45, 0.00, 0.00, 3, 9, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1798 */
     { 3656, -1, 0.00, 0.00, 1, -9, 2, COLOR_TYPE_BASE, 0, 1.00, 1, children1799, NULL, 1 }, /* 1799 */
     { -1, 45, 0.00, 5.00, 1, -9, 2, COLOR_TYPE_BASE, 0, 1.00, 2, children1800, NULL, 1 }, /* 1800 */
     { 3657, -1, 0.00, 0.00, 1, -9, 2, COLOR_TYPE_BASE, 0, 1.00, 1, children1801, NULL, 1 }, /* 1801 */
-    { -1, -1, 0.00, 5.00, 1, -9, 2, COLOR_TYPE_BASE, 0, 1.00, 2, children1802, NULL, 1 }, /* 1802 */
+    { 3143, -1, -15.00, 0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 3, children1802, NULL, 0 }, /* 1802 */
     { 3658, -1, 0.00, 0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children1803, NULL, 1 }, /* 1803 */
     { -1, 45, 0.00, 5.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 2, children1804, NULL, 1 }, /* 1804 */
     { 3659, -1, 0.00, 0.00, 1, -9, 2, COLOR_TYPE_BASE, 0, 1.00, 1, children1805, NULL, 1 }, /* 1805 */
     { -1, 45, 0.00, 5.00, 1, -9, 2, COLOR_TYPE_BASE, 0, 1.00, 2, children1806, NULL, 1 }, /* 1806 */
     { 3660, -1, 0.00, 0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children1807, NULL, 1 }, /* 1807 */
-    { -1, -1, 0.00, 5.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 2, children1808, NULL, 1 }, /* 1808 */
+    { 3113, -1, -15.00, 0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 3, children1808, NULL, 0 }, /* 1808 */
     { 3661, -1, 0.00, 0.00, 1, -9, 2, COLOR_TYPE_BASE, 0, 1.00, 1, children1809, NULL, 1 }, /* 1809 */
-    { -1, -1, 0.00, 5.00, 1, -9, 2, COLOR_TYPE_BASE, 0, 1.00, 2, children1810, NULL, 1 }, /* 1810 */
+    { 3145, -1, -15.00, 0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 3, children1810, NULL, 0 }, /* 1810 */
     { -1, -1, 0.00, 4.00, 5, 2, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1811 */
     { -1, -1, 0.00, 4.00, 5, 2, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1812 */
     { -1, -1, 0.00, 5.00, 5, 2, 1004, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, hitbox1813, 0 }, /* 1813 */

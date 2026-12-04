@@ -1170,7 +1170,20 @@ void trig2_restore(const void *snapshot) {
     // activated never adds its item again and the counter stalls
     for (int o = 0; o < nobjs; o++) {
         if (objects.x[o] < state.player.x) continue;
-        if (is_trigger_obj(o)) objects.activated[o] = 0;
+        if (is_trigger_obj(o)) {
+            // a rotate that the snapshot brought back is still turning: arming
+            // it again registered a second one on the same group, so the part
+            // turned twice as fast after dying near it (2-3 checkpoints back
+            // was fine: the snapshot predated the trigger)
+            if (objects.id[o] == TRIG_ROTATE && trig_of && trig_of[o] >= 0) {
+                int g = trigs[trig_of[o]].target;
+                bool running = false;
+                for (int k = 0; k < MAX_ROTATES && !running; k++)
+                    running = st.rotates[k].active && st.rotates[k].group == g;
+                if (running) continue;
+            }
+            objects.activated[o] = 0;
+        }
         else if (pickup_item && pickup_item[o] >= 0) {
             objects.activated[o] = 0;
             objects.toggled[o] = false;
