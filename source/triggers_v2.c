@@ -1162,6 +1162,7 @@ typedef struct {
     int npulses;
     int ngroups;
     float *rot;          // rot_dx, rot_dy, rot_ang (a level with rotations)
+    u8 *act;             // which triggers/collectables had already run
     Group groups[];
 } Snapshot;
 
@@ -1173,6 +1174,9 @@ void *trig2_save(void) {
     memcpy(s->spawns, st.spawns, sizeof(st.spawns));
     memcpy(s->pulses, st.pulses, sizeof(st.pulses));
     memcpy(s->rotates, st.rotates, sizeof(st.rotates));
+    s->act = NULL;
+    if (objects.activated && nobjs > 0 && (s->act = malloc(nobjs)))
+        memcpy(s->act, objects.activated, nobjs);
     s->rot = NULL;
     if (has_rotations && (s->rot = malloc(sizeof(float) * 3 * nobjs))) {
         memcpy(s->rot, rot_dx, sizeof(float) * nobjs);
@@ -1218,6 +1222,14 @@ void trig2_restore(const void *snapshot) {
         memcpy(rot_dy, s->rot + nobjs, sizeof(float) * nobjs);
         memcpy(rot_ang, s->rot + 2 * nobjs, sizeof(float) * nobjs);
     }
+    // restore the trigger state exactly as it was. gd3ds never re-activates
+    // triggers on a respawn; re-activating the ones ahead of the player made a
+    // finished rotate/move fire again on top of the offsets the snapshot had
+    // already brought back (the "7-8 blocks ahead" band). Only collectables
+    // come back: their item counts reset, so one left activated would never
+    // count again.
+    if (s->act && objects.activated)
+        memcpy(objects.activated, s->act, nobjs);
     st.npulses = s->npulses;
     if (st.npulses < 0) st.npulses = 0;
     if (st.npulses > MAX_PULSES) st.npulses = MAX_PULSES;
@@ -1230,21 +1242,12 @@ void trig2_restore(const void *snapshot) {
     npulsed = 0;
     place_objects();
 
-    // the triggers ahead run again (the colors went back too), and so do the
-    // collectables: the item counts started over, so a pickup that stays
-    // activated never adds its item again and the counter stalls.
-    //
-    // A rotate is state, not an event: what it did lives in rot_dx/rot_dy/
-    // rot_ang, which the snapshot just put back. It must never run again on a
-    // restore: one that already ran would apply its turn a second time on top
-    // of the one the snapshot restored.
+    // collectables only: item counts restarted, so a pickup that stayed
+    // activated would never add its item again. Triggers keep the activated
+    // state from the checkpoint snapshot (gd3ds does the same).
     for (int o = 0; o < nobjs; o++) {
         if (objects.x[o] < state.player.x) continue;
-        if (is_trigger_obj(o)) {
-            if (objects.id[o] == TRIG_ROTATE) continue;
-            objects.activated[o] = 0;
-        }
-        else if (pickup_item && pickup_item[o] >= 0) {
+        if (pickup_item && pickup_item[o] >= 0) {
             objects.activated[o] = 0;
             objects.toggled[o] = false;
         }
@@ -1254,6 +1257,7 @@ void trig2_restore(const void *snapshot) {
 void trig2_free_snapshot(void *snapshot) {
     if (!snapshot) return;
     Snapshot *s = snapshot;
+    free(s->act);
     free(s->rot);
     free(snapshot);
 }
