@@ -2595,12 +2595,14 @@ void draw_text_objects(bool front) {
 #ifdef __PSP__
         if (text_objs[i].counter_item >= 0) {
             extern int psp_counter_probe;
-            if (psp_counter_probe > 0) psp_counter_probe--;
-            if (psp_counter_probe >= 0)
-                psp_log("CTRLBL id %d item %d x %.0f y %.0f front %d zl %d alpha %d txt '%s'\n",
-                        objects.id[obj], text_objs[i].counter_item, calc_x, calc_y, front,
-                        objects.zlayer[obj], alpha,
-                        text_objs[i].counter_item >= 0 ? item_count_text(text_objs[i].counter_item) : "?");
+            // only while it is actually on screen, and a handful of frames
+            if (psp_counter_probe > 0 && calc_x > -40 && calc_x < (SCREEN_WIDTH / SCALE) + 40) {
+                psp_counter_probe--;
+                psp_log("CTRLBL x %.0f y %.0f wy %.0f camy %.0f front %d zl %d alpha %d toggled %d txt '%s'\n",
+                        calc_x, calc_y, objects.y[obj], state.camera_y, front,
+                        objects.zlayer[obj], alpha, objects.toggled[obj],
+                        item_count_text(text_objs[i].counter_item));
+            }
         }
 #endif
         if (alpha <= 0) continue;

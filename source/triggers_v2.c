@@ -49,6 +49,7 @@ checkpoint) puts everything where it was. How these behave follows OpenGD
 // GD 2.1 item counts (the collectables' counter)
 #define TRIG_COUNT          1611
 #define TRIG_INSTANT_COUNT  1811
+#define COUNTER_LABEL       1615   // the counter text (drawn by graphics.c)
 #define TRIG_STOP           1616   // stops a group's moves and rotations
 #define TRIG_ANIMATE        1585   // plays one of a monster's animations
 
@@ -505,8 +506,11 @@ void trig2_free(void) {
 
 static bool is_trigger_obj(int obj) {
     int id = objects.id[obj];
-    // (a text has no sprite either, but it moves: graphics.c draws it)
-    if (id == TEXT_OBJECT) return false;
+    // (a text and a counter label have no sprite either, but they move:
+    // graphics.c draws them. Without the label here, Fingerdash's counter
+    // stayed up where the level put it while the "/ 10" beside it dropped
+    // with the group, so it was drawn above the screen and never showed)
+    if (id == TEXT_OBJECT || id == COUNTER_LABEL) return false;
     return id > 0 && id < GAME_OBJECT_COUNT && game_objects[id].texture < 0;
 }
 

@@ -1615,7 +1615,7 @@ int parse_string(const char *levelString) {
 
 #ifdef __PSP__
 #ifdef __PSP__
-    psp_counter_probe = 200;
+    psp_counter_probe = 60;
 #endif
     trig2_level_loaded();
 #endif
