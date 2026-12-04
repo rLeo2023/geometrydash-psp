@@ -607,7 +607,12 @@ static void rotate_group(int g, float cx, float cy, float ddeg, bool lock_rotati
     }
 }
 
-static void toggle_group(int g, bool on) {
+static void run_spawn(int g);
+
+// (spawn: turning a group on also fires its spawn-only triggers, as GD's
+// toggleGroup does. Fingerdash's counter depends on it: its instant counts
+// turn on group 225, which holds only a spawn trigger, nothing else)
+static void toggle_group_ex(int g, bool on, bool spawn) {
     if (g <= 0 || g >= MAX_GROUP || !gm_data) return;
     st.groups[g].off = !on;
     for (int i = gm_start[g]; i < gm_start[g + 1]; i++) {
@@ -617,6 +622,11 @@ static void toggle_group(int g, bool on) {
             off |= st.groups[og_data[og_start[o] + k]].off;
         objects.toggled[o] = off;
     }
+    if (on && spawn) run_spawn(g);
+}
+
+static void toggle_group(int g, bool on) {
+    toggle_group_ex(g, on, false);
 }
 
 /* ---- easing (cocos2d's, which GD uses) ------------------------------ */
@@ -787,12 +797,7 @@ bool trig2_run(int obj) {
             bool pass = (t->count_mode == 0) ? (v == t->target_count)
                       : (t->count_mode == 1) ? (v > t->target_count)
                                              : (v < t->target_count);
-            if (pass) {
-                toggle_group(t->target, t->activate);
-#ifdef __PSP__
-                psp_log("INSTANT item %d v %d target %d mode %d group %d\n", t->item_id, v, t->target_count, t->count_mode, t->target);
-#endif
-            }
+            if (pass) toggle_group_ex(t->target, t->activate, true);
             return true;
         }
 
@@ -1082,7 +1087,7 @@ static void count_watch_check(int item, int value) {
         CountWatch *c = &st.counts[i];
         if (c->live && c->item == item && value == c->count) {
             c->live = false;
-            toggle_group(c->group, c->activate);
+            toggle_group_ex(c->group, c->activate, true);
 #ifdef __PSP__
             psp_log("COUNTWATCH fired item %d value %d group %d act %d\n", c->item, value, c->group, c->activate);
 #endif
