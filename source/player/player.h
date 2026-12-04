@@ -218,6 +218,7 @@ enum PlayerSpeeds {
     SPEED_NORMAL,
     SPEED_FAST,
     SPEED_FASTER,
+    SPEED_FASTEST,   // GD 2.1's 4x (the speed portal's largest)
     SPEED_COUNT
 };
 

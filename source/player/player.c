@@ -57,6 +57,7 @@ const float velocity_thresholds[SPEED_COUNT] = {
 	101.541492,
 	103.485494592,
 	103.377492,
+	103.809492,
 	103.809492
 };
 
@@ -64,13 +65,15 @@ const float player_speeds[SPEED_COUNT] = {
 	251.16007972276924,
 	311.580093712804,
 	387.42014039710523,
-	468.0001388338566
+	468.0001388338566,
+	576.00017
 };
 
 const float cube_jump_heights[SPEED_COUNT] = {
     573.481728,
     603.7217172,
     616.681728,
+    606.421728,
     606.421728,
 };
 
@@ -79,13 +82,15 @@ const float cube_accelerations[] = {
     -2794.1082,
     -2786.4,
     -2799.36,
+    -2799.36,
 };
 
 const float player_speed_mults[SPEED_COUNT] = {
 	0.7f,
 	0.9f,
 	1.1f,
-	1.3f	
+	1.3f,
+	1.6f
 };
 
 const float cube_rotation_speed[2] = {
@@ -471,6 +476,7 @@ static float ballJumpHeights[SPEED_COUNT] = {
     -172.044007,
     -181.11601,
     -185.00401,
+    -181.92601,
     -181.92601
 };
 

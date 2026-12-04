@@ -160,6 +160,24 @@ static const SkelAnim *skel_anim_of(int id) {
     return cache[id];
 }
 
+// the animation an animate trigger asked for (its index in the object's own
+// list: the dragon has ten, the monsters one or two)
+static const SkelAnim *skel_anim_for(int id, int anim) {
+    const SkelAnim *first = NULL;
+    int seen = 0;
+    for (size_t i = 0; i < sizeof(skel_anims_2p1) / sizeof(skel_anims_2p1[0]); i++) {
+        if (skel_anims_2p1[i].id != id) continue;
+        if (!first) first = (const SkelAnim *)&skel_anims_2p1[i];
+        if (seen++ == anim) return (const SkelAnim *)&skel_anims_2p1[i];
+    }
+    for (size_t i = 0; i < sizeof(skel_anims) / sizeof(skel_anims[0]); i++) {
+        if (skel_anims[i].id != id) continue;
+        if (!first) first = &skel_anims[i];
+        if (seen++ == anim) return &skel_anims[i];
+    }
+    return first;
+}
+
 // each object its own phase (wiidash starts each one's clock when it shows)
 static float anim_time(int obj, bool own) {
     return anim_clock + (own ? (objects.random[obj] & 1023) * (1.f / 256.f) : 0.f);
@@ -1089,10 +1107,20 @@ void spawn_object_at(
     const SkelAnim *sa = NULL;
     float at = 0;
     if (id >= 918 && obj_game >= 0) {
-        fa = frame_anim_of(id);
-        if (!fa) sa = skel_anim_of(id);
-        if (fa) at = anim_time(obj_game, fa->own_clock);
-        else if (sa) at = anim_time(obj_game, true);
+        // an animate trigger's animation (2.1: the group's monsters) wins
+        // over the object's default loop
+        float since = 0;
+        int tr_anim = trig2_object_anim(obj_game, &since);
+        if (tr_anim >= 0) {
+            sa = skel_anim_for(id, tr_anim);
+            if (sa) at = since;
+        }
+        if (!sa) {
+            fa = frame_anim_of(id);
+            if (!fa) sa = skel_anim_of(id);
+            if (fa) at = anim_time(obj_game, fa->own_clock);
+            else if (sa) at = anim_time(obj_game, true);
+        }
     }
     bool turned = (flip_x != 0) ^ (flip_y != 0);
 #endif

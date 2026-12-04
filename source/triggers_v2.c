@@ -49,6 +49,8 @@ checkpoint) puts everything where it was. How these behave follows OpenGD
 // GD 2.1 item counts (the collectables' counter)
 #define TRIG_COUNT          1611
 #define TRIG_INSTANT_COUNT  1811
+#define TRIG_STOP           1616   // stops a group's moves and rotations
+#define TRIG_ANIMATE        1585   // plays one of a monster's animations
 
 #define MAX_ITEM_COUNTS 32
 typedef struct { int id, value; } ItemCount;
@@ -80,11 +82,16 @@ static void ensure_pickup_arrays(int n) {
     pickup_flag = calloc(cap, sizeof(u8));
     for (int i = 0; pickup_item && i < cap; i++) pickup_item[i] = -1;
 }
+static void count_watch_check(int item, int value);
+
 // a collectable was taken: count its item (a sub-count takes one away)
 void trig2_item_take(int obj) {
     if (!pickup_item || obj < 0 || pickup_item[obj] < 0) return;
     if (pickup_flag && !pickup_flag[obj]) return;   // not a collectable
-    item_count_add(pickup_item[obj], pickup_sub[obj] ? -1 : 1);
+    int item = pickup_item[obj];
+    item_count_add(item, pickup_sub[obj] ? -1 : 1);
+    // the count triggers watching it: one that gets to its target fires
+    count_watch_check(item, get_item_count(item));
 }
 
 // a GD 2.1 counter label's text: its item's count, as a string
@@ -125,6 +132,7 @@ typedef struct {
     int center_group;    // 71
     float rotate_deg;    // 68 + 69*360
     bool rotate_lock;    // 70/lock object rotation
+    int anim;            // 76: an animate trigger's animation
 } Trig;
 
 typedef struct {
@@ -132,6 +140,8 @@ typedef struct {
     float alpha, a_from, a_to, a_t, a_dur;
     bool a_active;
     bool off;
+    unsigned char anim1; // an animate trigger's animation + 1 (0: none yet)
+    float anim_t0;       // when it started (st.clock)
 } Group;
 
 typedef struct {
@@ -172,8 +182,20 @@ typedef struct {
     float dur, t, applied_deg;
 } Rotate;
 
+// a count trigger watching an item: it fires when the count gets to its
+// target. It kept only the count of the last frame, so nothing ever fired
+#define MAX_COUNTS 64
+typedef struct {
+    bool live;
+    u16 item, group;
+    int count;
+    bool activate;
+} CountWatch;
+
 typedef struct {
     int max_group;      // the level's highest
+    float clock;        // seconds since the level started
+    CountWatch counts[MAX_COUNTS];
     Group groups[MAX_GROUP];
     Move moves[MAX_MOVES];
     Spawn spawns[MAX_SPAWNS];
@@ -204,6 +226,11 @@ static int og_len, og_cap;
 static int gm_start[MAX_GROUP + 1];
 static int *gm_data;
 static float *orig_x, *orig_y;  // where the level put them (grouped objects)
+// GD's rotate trigger moves and turns objects; the offsets are kept per object
+// (like the groups' own) instead of baked into orig_x/orig_y, or restoring a
+// checkpoint snapped the rotated part back to where the level put it
+static float *rot_dx, *rot_dy, *rot_ang, *orig_rot;
+static bool has_rotations;
 
 // channels a pulse changed this frame, and their own colors
 static int pulsed[MAX_PULSES];
@@ -228,7 +255,8 @@ static void ensure_arrays(void) {
 
 static bool is_v2_trigger(int id) {
     return id == TRIG_MOVE || id == TRIG_PULSE || id == TRIG_ALPHA || id == TRIG_TOGGLE || id == TRIG_SPAWN
-        || id == TRIG_COUNT || id == TRIG_INSTANT_COUNT || id == TRIG_ROTATE;
+        || id == TRIG_COUNT || id == TRIG_INSTANT_COUNT || id == TRIG_ROTATE
+        || id == TRIG_STOP || id == TRIG_ANIMATE;
 }
 
 // color triggers: run by color_channels.c, their 2.0 opacity and copy from here
@@ -329,6 +357,7 @@ void trig2_parse_object(int obj, char **tokens, int count) {
         }
     }
 
+    if (id == TRIG_ROTATE) has_rotations = true;
     // any trigger can be spawn-only (color ones too): keep that
     if (!has_params(id) && !spawn_only) return;
     t = new_trig(obj);
@@ -367,6 +396,7 @@ void trig2_parse_object(int obj, char **tokens, int count) {
             case 66: t->detail_only = atoi(v) != 0; break;
             // GD 2.1 item counts
             case 80: t->item_id = atoi(v); break;
+            case 76: t->anim = atoi(v); break;
             case 77: t->target_count = atoi(v); break;
             case 88: t->count_mode = (u8)atoi(v); break;
             case 104: t->count_multi = atoi(v) != 0; break;
@@ -419,6 +449,20 @@ void trig2_level_loaded(void) {
         memcpy(orig_y, objects.y, sizeof(float) * nobjs);
     }
 
+    free(orig_rot); free(rot_dx); free(rot_dy); free(rot_ang);
+    orig_rot = malloc(sizeof(float) * nobjs);
+    rot_dx = calloc(nobjs, sizeof(float));
+    rot_dy = calloc(nobjs, sizeof(float));
+    rot_ang = calloc(nobjs, sizeof(float));
+    if (orig_rot && rot_dx && rot_dy && rot_ang) {
+        memcpy(orig_rot, objects.rotation, sizeof(float) * nobjs);
+    } else {
+        free(orig_rot); orig_rot = NULL;
+        free(rot_dx); rot_dx = NULL;
+        free(rot_dy); rot_dy = NULL;
+        free(rot_ang); rot_ang = NULL;
+    }
+
     trig2_reset();
 }
 
@@ -432,6 +476,11 @@ void trig2_free(void) {
     free(gm_data); gm_data = NULL;
     free(orig_x); orig_x = NULL;
     free(orig_y); orig_y = NULL;
+    free(orig_rot); orig_rot = NULL;
+    free(rot_dx); rot_dx = NULL;
+    free(rot_dy); rot_dy = NULL;
+    free(rot_ang); rot_ang = NULL;
+    has_rotations = false;
     free(trig2_obj_scale); trig2_obj_scale = NULL;
     memset(gm_start, 0, sizeof(gm_start));
     nobjs = 0;
@@ -464,6 +513,11 @@ static void place_objects(void) {
         objects.toggled[o] = off;
         if (is_trigger_obj(o)) continue;
         float x = orig_x[o] + dx, y = orig_y[o] + dy;
+        if (has_rotations) {
+            x += rot_dx[o];
+            y += rot_dy[o];
+            objects.rotation[o] = orig_rot[o] + rot_ang[o];
+        }
         if (x != objects.x[o] || y != objects.y[o]) {
             float ox = objects.x[o], oy = objects.y[o];
             objects.x[o] = x;
@@ -484,6 +538,11 @@ void trig2_reset(void) {
     group_pulses = 0;
     item_counts_reset();
     if (trigs) for (int i = 0; i < ntrigs; i++) trigs[i].count_prev_set = false;
+    if (has_rotations) {
+        memset(rot_dx, 0, sizeof(float) * nobjs);
+        memset(rot_dy, 0, sizeof(float) * nobjs);
+        memset(rot_ang, 0, sizeof(float) * nobjs);
+    }
     place_objects();
 }
 
@@ -504,7 +563,7 @@ static void move_group(int g, float dx, float dy) {
 // rotate a group's objects around (cx,cy) by ddeg degrees.
 // GD 2.1: position rotates by -angleDelta (screen coords), sprite rotation by +angleDelta.
 static void rotate_group(int g, float cx, float cy, float ddeg, bool lock_rotation) {
-    if (!ddeg || g <= 0 || g >= MAX_GROUP || !gm_data) return;
+    if (!ddeg || g <= 0 || g >= MAX_GROUP || !gm_data || !has_rotations) return;
     float rad = -ddeg * (3.14159265f / 180.f);
     float c = cosf(rad), s = sinf(rad);
     for (int i = gm_start[g]; i < gm_start[g + 1]; i++) {
@@ -516,21 +575,15 @@ static void rotate_group(int g, float cx, float cy, float ddeg, bool lock_rotati
         float ny = cy + dx * s + dy * c;
         objects.x[o] = nx;
         objects.y[o] = ny;
-        // keep orig in sync so place_objects (move/toggle/reset) doesn't snap back
-        if (orig_x) orig_x[o] += (nx - ox);
-        if (orig_y) orig_y[o] += (ny - oy);
+        // kept as an offset, the way the groups' moves are: baking it into
+        // orig_x lost it on every checkpoint restore
+        rot_dx[o] += nx - ox;
+        rot_dy[o] += ny - oy;
         if (!lock_rotation) {
-            // GD 2.1: solid objects don't rotate their own sprite with rotate trigger
-            bool is_solid = false;
-            int oid = objects.id[o];
-            if (oid > 0 && oid < GAME_OBJECT_COUNT && game_objects[oid].hitbox) {
-                is_solid = (game_objects[oid].hitbox[0].collision_type == HITBOX_SOLID);
-            }
-            if (!is_solid) {
-                objects.rotation[o] += ddeg;
-                if (objects.rotation[o] > 360.f || objects.rotation[o] < -360.f)
-                    objects.rotation[o] = fmodf(objects.rotation[o], 360.f);
-            }
+            objects.rotation[o] += ddeg;
+            rot_ang[o] += ddeg;
+            if (objects.rotation[o] > 360.f || objects.rotation[o] < -360.f)
+                objects.rotation[o] = fmodf(objects.rotation[o], 360.f);
         }
         move_object_section(o, ox, oy);
     }
@@ -693,11 +746,15 @@ bool trig2_run(int obj) {
             return true;
 
         case TRIG_COUNT:
-            // a count trigger starts watching its item; it fires (once, or over
-            // and over if multi) when the count reaches its target
-            if (!t->count_prev_set) {
-                t->count_prev_set = true;
-                t->count_prev = get_item_count(t->item_id);
+            // watches the item: its group toggles when the count gets there
+            for (i = 0; i < MAX_COUNTS && st.counts[i].live; i++);
+            if (i < MAX_COUNTS) {
+                st.counts[i] = (CountWatch){ true, (u16)t->item_id, (u16)t->target,
+                                             t->target_count, t->activate };
+                if (get_item_count(t->item_id) == t->target_count) {
+                    st.counts[i].live = false;
+                    toggle_group(t->target, t->activate);
+                }
             }
             return true;
 
@@ -710,6 +767,21 @@ bool trig2_run(int obj) {
             if (pass) toggle_group(t->target, t->activate);
             return true;
         }
+
+        case TRIG_STOP:
+            for (int k = 0; k < MAX_MOVES; k++)
+                if (st.moves[k].active && st.moves[k].group == t->target) st.moves[k].active = false;
+            for (int k = 0; k < MAX_ROTATES; k++)
+                if (st.rotates[k].active && st.rotates[k].group == t->target) st.rotates[k].active = false;
+            return true;
+
+        case TRIG_ANIMATE:
+            // the group's monsters play this animation from now on
+            if (t->target > 0 && t->target < MAX_GROUP) {
+                st.groups[t->target].anim1 = (unsigned char)(t->anim + 1);
+                st.groups[t->target].anim_t0 = st.clock;
+            }
+            return true;
 
         case TRIG_ROTATE:
             for (i = 0; i < MAX_ROTATES && st.rotates[i].active; i++);
@@ -812,6 +884,8 @@ void trig2_update(float dt) {
             run_spawn(s->group);
         }
     }
+
+    st.clock += dt;
 
     // GD 2.1 rotate triggers: rotate a group around a center object
     for (int i = 0; i < MAX_ROTATES; i++) {
@@ -954,6 +1028,34 @@ bool trig2_object_hidden(int obj) {
     return true;
 }
 
+/* graphics.c: the animation an animate trigger gave the object (through any
+of its groups, the latest one), and how long it has played; -1: none */
+int trig2_object_anim(int obj, float *since) {
+    if (!og_count || obj < 0 || obj >= nobjs || !og_count[obj]) return -1;
+    int best = -1;
+    float t0 = 0;
+    for (int k = 0; k < og_count[obj]; k++) {
+        const Group *g = &st.groups[og_data[og_start[obj] + k]];
+        if (g->anim1 && (best < 0 || g->anim_t0 >= t0)) {
+            best = g->anim1 - 1;
+            t0 = g->anim_t0;
+        }
+    }
+    if (best >= 0 && since) *since = st.clock - t0;
+    return best;
+}
+
+// a count trigger watching this item fires when the count gets to its target
+static void count_watch_check(int item, int value) {
+    for (int i = 0; i < MAX_COUNTS; i++) {
+        CountWatch *c = &st.counts[i];
+        if (c->live && c->item == item && value == c->count) {
+            c->live = false;
+            toggle_group(c->group, c->activate);
+        }
+    }
+}
+
 /* ---- practice checkpoints ------------------------------------------- */
 
 // only the groups the level uses (up to its highest), not all MAX_GROUP:
@@ -962,8 +1064,10 @@ typedef struct {
     Move moves[MAX_MOVES];
     Spawn spawns[MAX_SPAWNS];
     Pulse pulses[MAX_PULSES];
+    Rotate rotates[MAX_ROTATES];
     int npulses;
     int ngroups;
+    float *rot;          // rot_dx, rot_dy, rot_ang (a level with rotations)
     Group groups[];
 } Snapshot;
 
@@ -974,6 +1078,13 @@ void *trig2_save(void) {
     memcpy(s->moves, st.moves, sizeof(st.moves));
     memcpy(s->spawns, st.spawns, sizeof(st.spawns));
     memcpy(s->pulses, st.pulses, sizeof(st.pulses));
+    memcpy(s->rotates, st.rotates, sizeof(st.rotates));
+    s->rot = NULL;
+    if (has_rotations && (s->rot = malloc(sizeof(float) * 3 * nobjs))) {
+        memcpy(s->rot, rot_dx, sizeof(float) * nobjs);
+        memcpy(s->rot + nobjs, rot_dy, sizeof(float) * nobjs);
+        memcpy(s->rot + 2 * nobjs, rot_ang, sizeof(float) * nobjs);
+    }
     s->npulses = st.npulses;
     s->ngroups = n;
     memcpy(s->groups, st.groups, sizeof(Group) * n);
@@ -990,6 +1101,12 @@ void trig2_restore(const void *snapshot) {
     memcpy(st.moves, s->moves, sizeof(st.moves));
     memcpy(st.spawns, s->spawns, sizeof(st.spawns));
     memcpy(st.pulses, s->pulses, sizeof(st.pulses));
+    memcpy(st.rotates, s->rotates, sizeof(st.rotates));
+    if (has_rotations && s->rot) {
+        memcpy(rot_dx, s->rot, sizeof(float) * nobjs);
+        memcpy(rot_dy, s->rot + nobjs, sizeof(float) * nobjs);
+        memcpy(rot_ang, s->rot + 2 * nobjs, sizeof(float) * nobjs);
+    }
     st.npulses = s->npulses;
     if (st.npulses < 0) st.npulses = 0;
     if (st.npulses > MAX_PULSES) st.npulses = MAX_PULSES;
@@ -1010,6 +1127,9 @@ void trig2_restore(const void *snapshot) {
 }
 
 void trig2_free_snapshot(void *snapshot) {
+    if (!snapshot) return;
+    Snapshot *s = snapshot;
+    free(s->rot);
     free(snapshot);
 }
 #endif

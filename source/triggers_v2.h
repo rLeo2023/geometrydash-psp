@@ -29,6 +29,7 @@ bool trig2_color_info(int obj, float *opacity, int *copied, float *h, float *s, 
 void trig2_update(float dt);
 // GD 2.1 item counts (collectables): take an item's count, reset them
 void trig2_item_take(int obj);
+int trig2_object_anim(int obj, float *since);
 void item_counts_reset(void);
 const char *item_count_text(int item_id);
 // a teleport: the player's jump is not movement for the moves that follow him
