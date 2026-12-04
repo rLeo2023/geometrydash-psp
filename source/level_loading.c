@@ -211,19 +211,23 @@ void fix_base64_url(char *b64) {
 
 int base64_decode(const char *in, unsigned char *out) {
     int len = 0;
-    for (int i = 0; in[i] && in[i+1] && in[i+2] && in[i+3]; i += 4) {
-        int a = b64_char(in[i]);
-        int b = b64_char(in[i+1]);
-        int c = in[i+2] == '=' ? 0 : b64_char(in[i+2]);
-        int d = in[i+3] == '=' ? 0 : b64_char(in[i+3]);
-
-        if (a == -1 || b == -1 || c == -1 || d == -1) {
-            return -1;
+    unsigned char buf[4];
+    int got = 0;
+    for (int i = 0; in[i]; i++) {
+        unsigned char c = (unsigned char)in[i];
+        if (c == ' ' || c == '\n' || c == '\r' || c == '\t') continue;
+        buf[got++] = c;
+        if (got == 4) {
+            int a = b64_char((char)buf[0]);
+            int b = b64_char((char)buf[1]);
+            int cv = buf[2] == '=' ? 0 : b64_char((char)buf[2]);
+            int d = buf[3] == '=' ? 0 : b64_char((char)buf[3]);
+            if (a == -1 || b == -1 || cv == -1 || d == -1) return -1;
+            out[len++] = (a << 2) | (b >> 4);
+            if (buf[2] != '=') out[len++] = (b << 4) | (cv >> 2);
+            if (buf[3] != '=') out[len++] = (cv << 6) | d;
+            got = 0;
         }
-
-        out[len++] = (a << 2) | (b >> 4);
-        if (in[i+2] != '=') out[len++] = (b << 4) | (c >> 2);
-        if (in[i+3] != '=') out[len++] = (c << 6) | d;
     }
     return len;
 }
@@ -386,11 +390,19 @@ char *decompress_level(char *data) {
     if (semicolon) return b64; // Rare uncompressed gmd found
 
     fix_base64_url(b64);
+    // some 2.1 exports include whitespace/newlines or stray chars in k4
+    // (gd3ds strips these); keep our decoder tolerant too
+    for (char *p = b64; *p; ) {
+        unsigned char c = (unsigned char)*p;
+        if (c==' '||c=='\n'||c=='\r'||c=='\t'||c==',') { memmove(p, p+1, strlen(p)); continue; }
+        p++;
+    }
 
     unsigned char *decoded = malloc(strlen(b64));
+    if (!decoded) { free(b64); return NULL; }
     int decoded_len = base64_decode(b64, decoded);
     if (decoded_len <= 0) {
-        output_log("Failed to decode base64\n");
+        output_log("Failed to decode base64 (len=%d head=%.16s)\n", (int)strlen(b64), b64);
         free(b64);
         free(decoded);
         return NULL;
