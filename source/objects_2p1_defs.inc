@@ -975,11 +975,11 @@ static const ObjectHitbox hitbox1755[] = {
 };
 
 static const ChildSprite children1758[] = {
-    { 3050, 0.00, 0.00, 1.4142, 1.4142, 0, 0, 0, 0, -45.000, COLOR_TYPE_BASE, 1.00 },
+    { 3306, 0.00, 0.00, 1.00, 1.00, 0, 0, -1, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
 };
 
 static const ChildSprite children1759[] = {
-    { 3050, 0.00, 0.00, 1.4142, 1.4142, 0, 0, 0, 0, -45.000, COLOR_TYPE_BASE, 1.00 },
+    { 3307, 0.00, 0.00, 1.00, 1.00, 0, 0, -1, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
 };
 
 static const ChildSprite children1760[] = {
@@ -1079,9 +1079,8 @@ static const ChildSprite children1794[] = {
 };
 
 static const ChildSprite children1796[] = {
-    { 3112, -15.00, 0.00, 1.00, 1.00, 0, 0, 1, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
-    { 3111, 15.00, 0.00, 1.00, 1.00, 0, 0, 0, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
-    { 3112, 15.00, 0.00, 1.00, 1.00, 0, 0, 1, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
+    { 3614, 0.00, 0.00, 1.00, 1.00, 0, 0, 0, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
+    { 3615, 14.00, 1.00, 1.00, 1.00, 0, 0, 99, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
 };
 
 static const ChildSprite children1797[] = {
@@ -1103,9 +1102,8 @@ static const ChildSprite children1801[] = {
 };
 
 static const ChildSprite children1802[] = {
-    { 3144, -15.00, 0.00, 1.00, 1.00, 0, 0, 1, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
-    { 3143, 15.00, 0.00, 1.00, 1.00, 0, 0, 0, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
-    { 3144, 15.00, 0.00, 1.00, 1.00, 0, 0, 1, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
+    { 3620, 0.00, 0.00, 1.00, 1.00, 0, 0, 0, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
+    { 3621, 0.00, 0.00, 1.00, 1.00, 0, 0, 99, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
 };
 
 static const ChildSprite children1803[] = {
@@ -1131,9 +1129,8 @@ static const ChildSprite children1807[] = {
 };
 
 static const ChildSprite children1808[] = {
-    { 3114, -15.00, 0.00, 1.00, 1.00, 0, 0, 1, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
-    { 3113, 15.00, 0.00, 1.00, 1.00, 0, 0, 0, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
-    { 3114, 15.00, 0.00, 1.00, 1.00, 0, 0, 1, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
+    { 3626, 0.00, 0.00, 1.00, 1.00, 0, 0, 0, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
+    { 3627, -0.25, 1.00, 1.00, 1.00, 0, 0, 99, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
 };
 
 static const ChildSprite children1809[] = {
@@ -1141,9 +1138,8 @@ static const ChildSprite children1809[] = {
 };
 
 static const ChildSprite children1810[] = {
-    { 3146, -15.00, 0.00, 1.00, 1.00, 0, 0, 1, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
-    { 3145, 15.00, 0.00, 1.00, 1.00, 0, 0, 0, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
-    { 3146, 15.00, 0.00, 1.00, 1.00, 0, 0, 1, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
+    { 3628, 0.00, 0.00, 1.00, 1.00, 0, 0, 0, 0, 0.00, COLOR_TYPE_BASE, 1.00 },
+    { 3629, 0.00, 0.00, 1.00, 1.00, 0, 0, 99, 0, 0.00, COLOR_TYPE_DETAIL, 1.00 },
 };
 
 static const ObjectHitbox hitbox1813[] = {
