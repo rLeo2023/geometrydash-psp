@@ -51,7 +51,7 @@ static void ui_palette_icons_draw(UIElement* e, UITransform *transform) {
             transform->y, 0, 0, 0, transform->scaleX,
             C2D_Color32(p1_color.r, p1_color.g, p1_color.b, 255),
             C2D_Color32(p2_color.r, p2_color.g, p2_color.b, 255),
-            C2D_Color32(glow_color.r, glow_color.g, glow_color.b, 255), false, &anim, spider_t);
+            C2D_Color32(glow_color.r, glow_color.g, glow_color.b, 255), glow_enabled, &anim, spider_t);
     }
 #endif
 

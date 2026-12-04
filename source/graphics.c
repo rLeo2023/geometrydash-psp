@@ -2712,7 +2712,7 @@ void spawn_robot_id_at(int id, float x, float y, float deg, unsigned char flip_x
             if (own) {
                 // the extra (layer -1 here, 2 in the sheet), last and uncolored
                 int sheet_layer = layer < 0 ? 2 : layer;
-                rel = (id - 1) * ROBOT_SHEET_SPRITES + (robot_slot_part[i] - 1) * 3 + sheet_layer;
+                rel = (id - 1) * ROBOT_SHEET_SPRITES + (robot_slot_part[i] - 1) * 4 + sheet_layer;
                 sheet = &robotSheet;
             } else {
                 sheet = get_sprite_sheet(robot_part_tex[i][layer], &rel);

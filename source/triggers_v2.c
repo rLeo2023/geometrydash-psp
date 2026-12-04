@@ -61,9 +61,18 @@ static int get_item_count(int id) {
     for (int i = 0; i < item_count_n; i++) if (item_counts[i].id == id) return item_counts[i].value;
     return 0;
 }
+#ifdef __PSP__
+extern void psp_log(const char *, ...);
+#endif
 void item_count_add(int id, int delta) {
     if (id < 0 || id > 9999) return;
-    for (int i = 0; i < item_count_n; i++) if (item_counts[i].id == id) { item_counts[i].value += delta; return; }
+    for (int i = 0; i < item_count_n; i++) if (item_counts[i].id == id) {
+        item_counts[i].value += delta;
+#ifdef __PSP__
+        psp_log("ITEM %d -> %d\n", id, item_counts[i].value);
+#endif
+        return;
+    }
     if (item_count_n < MAX_ITEM_COUNTS) { item_counts[item_count_n].id = id; item_counts[item_count_n].value = delta; item_count_n++; }
 }
 void item_counts_reset(void) { item_count_n = 0; }
@@ -764,7 +773,12 @@ bool trig2_run(int obj) {
             bool pass = (t->count_mode == 0) ? (v == t->target_count)
                       : (t->count_mode == 1) ? (v > t->target_count)
                                              : (v < t->target_count);
-            if (pass) toggle_group(t->target, t->activate);
+            if (pass) {
+                toggle_group(t->target, t->activate);
+#ifdef __PSP__
+                psp_log("INSTANT item %d v %d target %d mode %d group %d\n", t->item_id, v, t->target_count, t->count_mode, t->target);
+#endif
+            }
             return true;
         }
 
@@ -842,6 +856,9 @@ void trig2_update(float dt) {
         int v = get_item_count(t->item_id);
         if (v == t->target_count && v != t->count_prev) {
             toggle_group(t->target, t->activate);
+#ifdef __PSP__
+            psp_log("COUNT fired item %d v %d target %d group %d\n", t->item_id, v, t->target_count, t->target);
+#endif
             if (!t->count_multi) t->count_prev_set = false; // one shot unless multi
         }
         t->count_prev = v;
@@ -1052,6 +1069,9 @@ static void count_watch_check(int item, int value) {
         if (c->live && c->item == item && value == c->count) {
             c->live = false;
             toggle_group(c->group, c->activate);
+#ifdef __PSP__
+            psp_log("COUNTWATCH fired item %d value %d group %d act %d\n", c->item, value, c->group, c->activate);
+#endif
         }
     }
 }
