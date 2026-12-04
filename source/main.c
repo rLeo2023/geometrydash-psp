@@ -1581,10 +1581,10 @@ void game_assets_init() {
     boostSheet = C2D_SpriteSheetLoad("romfs:/gfx/boost.t3x");
     if (!boostSheet) svcBreak(USERBREAK_PANIC);
 
-    // GD 2.1's objects (psp/tools/import2p1.py): their own two sheets
-    spriteSheet2p1 = C2D_SpriteSheetLoad("romfs:/gfx/sprites_2p1.t3x");
-    spriteSheetAnim = C2D_SpriteSheetLoad("romfs:/gfx/animated.t3x");
-    player_effects_sheet = C2D_SpriteSheetLoad("romfs:/gfx/playerEffects.t3x");
+    // GD 2.1 sheets are loaded on demand when a level actually uses 2.1 objects.
+    spriteSheet2p1 = NULL;
+    spriteSheetAnim = NULL;
+    player_effects_sheet = NULL;
 #endif
 
     initParticleSystem(&touch_drag_particles, &touch_drag_effect);

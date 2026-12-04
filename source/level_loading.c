@@ -1957,6 +1957,7 @@ void unload_level() {
     trig2_free();
     v2_sheet_need(false);
     spiders_sheet_need(false);
+    p21_sheet_need(false);
 #endif
     text_objects_clear();
     level_fonts_free();

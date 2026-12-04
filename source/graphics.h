@@ -163,6 +163,7 @@ void update_player_colors();
 void set_player_colors(Color p1, Color p2, Color glow);
 #ifdef __PSP__
 void v2_sheet_need(bool need);
+void p21_sheet_need(bool need);
 // the animated 2.0 objects' clock, while the level runs
 void obj_anim_tick(float dt);
 // the robot's animations (wiidash's, from GD's robot.plist): running, then

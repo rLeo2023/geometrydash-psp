@@ -368,10 +368,11 @@ void cache_all_sprites() {
         if (obj->texture >= 0) {
             int tex;
             C2D_SpriteSheet *sheet = get_sprite_sheet(obj->texture, &tex);
-
-            C2D_SpriteFromSheet(&sprite_templates[id].parent_template, *sheet, tex);
-            C3D_TexSetFilter(sprite_templates[id].parent_template.image.tex, GPU_LINEAR, GPU_LINEAR);
-            C2D_SpriteSetCenter(&sprite_templates[id].parent_template, 0.5f, 0.5f);
+            if (sheet && *sheet) {
+                C2D_SpriteFromSheet(&sprite_templates[id].parent_template, *sheet, tex);
+                C3D_TexSetFilter(sprite_templates[id].parent_template.image.tex, GPU_LINEAR, GPU_LINEAR);
+                C2D_SpriteSetCenter(&sprite_templates[id].parent_template, 0.5f, 0.5f);
+            }
         }
 
         // Get glow frame
@@ -397,6 +398,7 @@ void cache_all_sprites() {
 
                 int c_tex;
                 C2D_SpriteSheet *c_sheet = get_sprite_sheet(c->texture, &c_tex);
+                if (!c_sheet || !*c_sheet) continue;
 
                 C2D_SpriteFromSheet(&sprite_templates[id].child_templates[i], *c_sheet, c_tex);
                 C3D_TexSetFilter(sprite_templates[id].child_templates[i].image.tex, GPU_LINEAR, GPU_LINEAR);
@@ -2508,6 +2510,30 @@ void v2_sheet_need(bool need) {
         spriteSheetV2 = NULL;
     }
     // the objects' sprites point into it
+    free_cached_sprites();
+    cache_all_sprites();
+}
+
+static bool level_uses_2p1_objects(void) {
+    for (int i = 0; i < objects.count; i++) {
+        int id = objects.id[i];
+        if (id >= 914) return true; // 2.1 object ids start here
+    }
+    return false;
+}
+
+void p21_sheet_need(bool need) {
+    bool have = (spriteSheet2p1 != NULL) && (spriteSheetAnim != NULL);
+    if (need == have) return;
+    if (need) {
+        if (!spriteSheet2p1) spriteSheet2p1 = C2D_SpriteSheetLoad("romfs:/gfx/sprites_2p1.t3x");
+        if (!spriteSheetAnim) spriteSheetAnim = C2D_SpriteSheetLoad("romfs:/gfx/animated.t3x");
+        if (!player_effects_sheet) player_effects_sheet = C2D_SpriteSheetLoad("romfs:/gfx/playerEffects.t3x");
+    } else {
+        if (spriteSheet2p1) { C2D_SpriteSheetFree(spriteSheet2p1); spriteSheet2p1 = NULL; }
+        if (spriteSheetAnim) { C2D_SpriteSheetFree(spriteSheetAnim); spriteSheetAnim = NULL; }
+        if (player_effects_sheet) { C2D_SpriteSheetFree(player_effects_sheet); player_effects_sheet = NULL; }
+    }
     free_cached_sprites();
     cache_all_sprites();
 }
