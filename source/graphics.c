@@ -119,6 +119,7 @@ typedef struct {
 /* the GD 2.1 frame-swap objects (psp/tools/import2p1.py) */
 static const FrameAnim frame_anims_2p1[];
 #include "objects_2p1_anim.inc"
+#include "objects_2p1_dragon.inc"
 
 static float anim_clock;
 
@@ -153,6 +154,8 @@ static const SkelAnim *skel_anim_of(int id) {
         done[id] = 1;
         for (size_t i = 0; i < sizeof(skel_anims) / sizeof(skel_anims[0]); i++)
             if (skel_anims[i].id == id) { cache[id] = &skel_anims[i]; break; }
+        for (size_t i = 0; !cache[id] && i < sizeof(skel_anims_2p1) / sizeof(skel_anims_2p1[0]); i++)
+            if (skel_anims_2p1[i].id == id) { cache[id] = (const SkelAnim *)&skel_anims_2p1[i]; break; }
     }
     return cache[id];
 }

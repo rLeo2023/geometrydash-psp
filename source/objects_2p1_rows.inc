@@ -253,7 +253,7 @@
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_BASE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1581 */
     { 3389, -1, 0.00, 0.00, 3, 9, 1, COLOR_TYPE_BASE, 0, 1.00, 1, children1582, hitbox1582, 1012 }, /* 1582 */
     { 3391, -1, -5.00, 0.00, 3, 9, 1, COLOR_TYPE_BASE, 0, 1.00, 1, children1583, hitbox1583, 1012 }, /* 1583 */
-    { 3000, -1, 0.00, 0.00, 5, 2, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1584 */
+    { 3675, -1, 0.00, 0.00, 5, 2, 1010, COLOR_TYPE_BASE, 0, 1.00, 12, children1584, hitbox1584, 1011 }, /* 1584 dragon */
     { -1, -1, 0.00, 0.00, 5, 2, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL, 0 }, /* 1585 */
     { -1, -1, 0.00, 5.00, 1, 0, 1011, COLOR_TYPE_BASE, 0, 1.00, 1, children1586, NULL, 1011 }, /* 1586 */
     { 3317, -1, 0.00, 0.00, 5, 9, 1, COLOR_TYPE_BASE, 0, 1.00, 1, children1587, hitboxCollectable, 1011 }, /* 1587 */
