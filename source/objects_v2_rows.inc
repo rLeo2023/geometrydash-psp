@@ -522,12 +522,12 @@
     { 2588, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1266, NULL, 1012 }, /* 1266 block009_07_001.png */
     { 2590, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1267, NULL, 1012 }, /* 1267 block009_08_001.png */
     { -1, -1, 0.00, 0.00, 0, 0, 0, COLOR_TYPE_WHITE, 0, 1.00, 0, NULL, NULL }, /* 1268 edit_eSpawnBtn_001.png */
-    { 2591, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1269 d_gradient_c_04_001.png */
-    { 2592, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1270 d_gradient_c_05_001.png */
-    { 2593, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1271 d_gradient_b_04_001.png */
-    { 2594, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1272 d_gradient_b_05_001.png */
-    { 2595, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1273 d_gradient_04_001.png */
-    { 2596, -1, 0.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1274 d_gradient_05_001.png */
+    { 2591, -1, 5.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1269 d_gradient_c_04_001.png */
+    { 2592, -1, 9.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1270 d_gradient_c_05_001.png */
+    { 2593, -1, 2.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1271 d_gradient_b_04_001.png */
+    { 2594, -1, 3.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1272 d_gradient_b_05_001.png */
+    { 2595, -1, 3.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1273 d_gradient_04_001.png */
+    { 2596, -1, 6.00, -0.00, 1, 9, 1, COLOR_TYPE_DETAIL, 0, 1.00, 0, NULL, NULL, 0 }, /* 1274 d_gradient_05_001.png */
     { 2598, -1, 0.00, -0.00, 5, 9, 1, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1275, hitbox_v2_1275, 1011 }, /* 1275 d_key01_001.png */
     { 2600, -1, 0.00, -0.00, 5, 9, 1, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1276, NULL, 1012 }, /* 1276 d_keyHole01_001.png */
     { 2601, -1, 0.00, -0.00, 1, -7, 1004, COLOR_TYPE_BASE, 0, 1.00, 1, children_v2_1277, NULL, 1012 }, /* 1277 block009d_10_001.png */
