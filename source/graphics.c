@@ -377,15 +377,24 @@ void cache_all_sprites() {
 
         // Get glow frame
         if (obj->glow_frame >= 0) {
+            bool glow_ok = false;
 #ifdef __PSP__
             // the 2.0 objects' glows are in their own sheet
-            if (obj->glow_frame >= V2_TEXTURE_START)
-                C2D_SpriteFromSheet(&sprite_templates[id].glow_template, spriteSheetV2, obj->glow_frame - V2_TEXTURE_START);
-            else
+            if (obj->glow_frame >= V2_TEXTURE_START) {
+                if (spriteSheetV2) {
+                    C2D_SpriteFromSheet(&sprite_templates[id].glow_template, spriteSheetV2, obj->glow_frame - V2_TEXTURE_START);
+                    glow_ok = sprite_templates[id].glow_template.image.subtex != NULL;
+                }
+            } else
 #endif
-            C2D_SpriteFromSheet(&sprite_templates[id].glow_template, glowSheet, obj->glow_frame);
-            C3D_TexSetFilter(sprite_templates[id].glow_template.image.tex, GPU_LINEAR, GPU_LINEAR);
-            C2D_SpriteSetCenter(&sprite_templates[id].glow_template, 0.5f, 0.5f);
+            {
+                C2D_SpriteFromSheet(&sprite_templates[id].glow_template, glowSheet, obj->glow_frame);
+                glow_ok = sprite_templates[id].glow_template.image.subtex != NULL;
+            }
+            if (glow_ok) {
+                C3D_TexSetFilter(sprite_templates[id].glow_template.image.tex, GPU_LINEAR, GPU_LINEAR);
+                C2D_SpriteSetCenter(&sprite_templates[id].glow_template, 0.5f, 0.5f);
+            }
         }
 
         // Children

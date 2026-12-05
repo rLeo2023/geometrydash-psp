@@ -1915,6 +1915,11 @@ int load_level(char *path) {
     bool spider = level_info.initial_spider;
     for (int i = 0; i < objects.count && !spider; i++) spider = objects.id[i] == SPIDER_PORTAL;
     spiders_sheet_need(spider);
+
+    // 2.1 object/animation sheets only when the level actually uses 2.1 ids
+    bool p21 = false;
+    for (int i = 0; i < objects.count && !p21; i++) p21 = objects.id[i] >= 914;
+    p21_sheet_need(p21);
 #endif
 
     // Set pulserod pulse ball image
