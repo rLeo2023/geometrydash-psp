@@ -84,7 +84,7 @@ FileOrFolder *load_folder(char *dir, int *count) {
         } else {
             // File
             const char *ext = strrchr(pent->d_name, '.');
-            if (ext && strcasecmp(ext, ".gmd") == 0) {
+            if (ext && (strcasecmp(ext, ".gmd") == 0 || strcasecmp(ext, ".gdlvl") == 0)) {
                 // Funny level
                 snprintf(sd_level_paths[sd_level_count].name, MAX_PATH_LEN, "%s/%s", current_directory, pent->d_name);
                 sd_level_paths[sd_level_count].is_dir = false;
