@@ -1440,16 +1440,17 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
             if (!GET_ACTIVATED(obj)) {
                 SET_ACTIVATED(obj, true);
 
-                if (state.practice_mode) break;
-
-                float key_scale = OBJ_SCALE(obj);
-                key_effect_spawn(objects.x[obj], objects.y[obj],
-                                 game_objects[KEY_OBJ].texture,
-                                 game_objects[KEY_OBJ].children[0].texture,
-                                 objects.col_channel[obj],
-                                 objects.detail_col_channel[obj],
-                                 key_scale, key_scale,
-                                 objects.flippedH[obj], objects.flippedV[obj]);
+                if (!state.practice_mode) {
+                    trig2_item_take(obj);
+                    float key_scale = OBJ_SCALE(obj);
+                    key_effect_spawn(objects.x[obj], objects.y[obj],
+                                     game_objects[KEY_OBJ].texture,
+                                     game_objects[KEY_OBJ].children[0].texture,
+                                     objects.col_channel[obj],
+                                     objects.detail_col_channel[obj],
+                                     key_scale, key_scale,
+                                     objects.flippedH[obj], objects.flippedV[obj]);
+                }
 
                 objects.toggled[obj] = true;
             }
