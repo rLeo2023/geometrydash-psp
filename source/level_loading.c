@@ -2005,6 +2005,12 @@ char *get_level_name(char *data_ptr) {
     if (strncmp(data_ptr, "<?xml", 5) != 0 && strncmp(data_ptr, "<plist", 6) != 0 && strncmp(data_ptr, "<d>", 3) != 0) {
         char *b64 = strdup(data_ptr);
         if (b64) {
+            // strip whitespace/newlines like the level loader does
+            for (char *p = b64; *p; ) {
+                unsigned char c = (unsigned char)*p;
+                if (c==' '||c=='\n'||c=='\r'||c=='\t'||c==',') { memmove(p, p+1, strlen(p)); continue; }
+                p++;
+            }
             char *decompressed = decompress_gdlvl_data(b64);
             free(b64);
             if (decompressed) {
