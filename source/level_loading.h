@@ -126,6 +126,7 @@ typedef struct {
 
     char level_name[256];
     char creator_name[256];
+    bool force_low_detail;
 } LoadedLevelInfo;
 
 extern LoadedLevelInfo level_info;

@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include "level_loading.h"
+#include "menus/settings.h"
 #include <zlib.h>
 #include <ctype.h>
 #include <string.h>
@@ -34,6 +35,8 @@ int channelCount = 0;
 GDColorChannel *colorChannels = NULL;
 
 LoadedLevelInfo level_info;
+static bool ldm_overridden = false;
+static bool ldm_saved = false;
 
 static inline unsigned int section_hash_func(unsigned int x, unsigned int y) {
     return ((unsigned int)x * 73856093u ^ (unsigned int)y * 19349663u) & (SECTION_HASH_SIZE - 1);
@@ -1569,6 +1572,21 @@ int parse_string(const char *levelString) {
 
     objects.count = totalCount;
 
+    // Auto-LDM for heavy levels on PSP (or when GMD requests it via kA15)
+    {
+        bool gmd_ldm = false;
+        char *ldm_data = get_metadata_value(levelString, "kA15");
+        if (ldm_data) { gmd_ldm = atoi(ldm_data) != 0; free(ldm_data); }
+        bool auto_ldm = (objects.count > 35000);
+        level_info.force_low_detail = gmd_ldm || auto_ldm;
+        if (level_info.force_low_detail) {
+            if (!ldm_overridden) { ldm_saved = settingsState.lowDetailMode; ldm_overridden = true; }
+            settingsState.lowDetailMode = true;
+            output_log("LDM forced (gmd=%d auto=%d objects=%d)\n", gmd_ldm, auto_ldm, objects.count);
+        }
+    }
+
+
     printf("Parsing string and converting objects...\n");
     printf("Aproximately %d bytes of pure objects\n", sizeof(ObjectsArray) * objectCount);
     
@@ -1958,6 +1976,10 @@ void reload_level() {
 }
 
 void unload_level() {
+#ifdef __PSP__
+    if (ldm_overridden) { settingsState.lowDetailMode = ldm_saved; ldm_overridden = false; }
+    level_info.force_low_detail = false;
+#endif
 #ifdef __PSP__
     trig2_free();
     v2_sheet_need(false);
