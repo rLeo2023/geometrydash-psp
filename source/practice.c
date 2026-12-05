@@ -12,7 +12,12 @@
 #include "menus/settings.h"
 #include "triggers_v2.h"
 
+#ifdef __PSP__
+// 100 checkpoints * (2*Player + trig2/color snapshots) is too much for PSP RAM
+#define MAX_CHECKPOINTS 25
+#else
 #define MAX_CHECKPOINTS 100
+#endif
 #define CHECKPOINT_GFX_ID 6
 
 typedef struct CheckpointData {
