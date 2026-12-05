@@ -212,6 +212,7 @@ static bool frame_sprite(const FrameAnim *a, int slot, float t, C2D_Sprite *spr,
     if (tex < 0) return false;
     int rel;
     C2D_SpriteSheet *sheet = get_sprite_sheet(tex, &rel);
+    if (!sheet || !*sheet) return false;
     C2D_Sprite none = { 0 };
     *spr = none;
     C2D_SpriteFromSheet(spr, *sheet, rel);
@@ -226,15 +227,15 @@ static C2D_SpriteSheet *get_sprite_sheet(int index, int *rel_index) {
 #ifdef __PSP__
     if (index >= SHEET_ANIM_START) {
         *rel_index = index - SHEET_ANIM_START;
-        return &spriteSheetAnim;
+        return spriteSheetAnim ? &spriteSheetAnim : NULL;
     }
     if (index >= SHEET_2P1_START) {
         *rel_index = index - SHEET_2P1_START;
-        return &spriteSheet2p1;
+        return spriteSheet2p1 ? &spriteSheet2p1 : NULL;
     }
     if (index >= V2_TEXTURE_START) {
         *rel_index = index - V2_TEXTURE_START;
-        return &spriteSheetV2;
+        return spriteSheetV2 ? &spriteSheetV2 : NULL;
     }
 #endif
     // Check if index belongs to spritesheet 1 (most objects)
@@ -350,6 +351,7 @@ static bool anim_tex_sprite(int tex, C2D_Sprite *out) {
     if (tex < 0) return false;
     int rel;
     C2D_SpriteSheet *sheet = get_sprite_sheet(tex, &rel);
+    if (!sheet || !*sheet) return false;
     C2D_Sprite none = { 0 };
     *out = none;
     C2D_SpriteFromSheet(out, *sheet, rel);
@@ -400,7 +402,7 @@ void cache_all_sprites() {
         // Children
         sprite_templates[id].child_count = obj->child_count;
         if (obj->child_count > 0) {
-            sprite_templates[id].child_templates = malloc(sizeof(C2D_Sprite) * obj->child_count);
+            sprite_templates[id].child_templates = calloc(obj->child_count, sizeof(C2D_Sprite));
             for (int i = 0; i < obj->child_count; i++) {
                 const ChildSprite* c = &obj->children[i];
                 if (c->texture < 0) continue;
@@ -2293,6 +2295,7 @@ void draw_objects() {
     drawParticleSystem(&normal_speed_particles, 0, 0, 1.f);
     drawParticleSystem(&fast_speed_particles, 0, 0, 1.f);
     drawParticleSystem(&faster_speed_particles, 0, 0, 1.f);
+    drawParticleSystem(&fastest_speed_particles, 0, 0, 1.f);
     change_blending(false);
 
     if (state.hitbox_display) {
@@ -2376,6 +2379,7 @@ void draw_bottom_particles() {
     drawParticleSystem(&normal_speed_particles_bottom, 0, 0, 1.f);
     drawParticleSystem(&fast_speed_particles_bottom, 0, 0, 1.f);
     drawParticleSystem(&faster_speed_particles_bottom, 0, 0, 1.f);
+    drawParticleSystem(&fastest_speed_particles_bottom, 0, 0, 1.f);
 }
 
 void update_bottom_particles(float delta) {
@@ -2411,6 +2415,10 @@ void update_bottom_particles(float delta) {
         faster_speed_particles_bottom.emitting = faster_speed_particles_timer > 0;
         faster_speed_particles_bottom.emitterX = 320/SCALE;
         faster_speed_particles_bottom.emitterY = 240/2;
+
+        fastest_speed_particles_bottom.emitting = fastest_speed_particles_timer > 0;
+        fastest_speed_particles_bottom.emitterX = 320/SCALE;
+        fastest_speed_particles_bottom.emitterY = 240/2;
     }
 
     updateParticleSystem(&glitter_particles_bottom, delta);
@@ -2418,6 +2426,7 @@ void update_bottom_particles(float delta) {
     updateParticleSystem(&normal_speed_particles_bottom, delta);
     updateParticleSystem(&fast_speed_particles_bottom, delta);
     updateParticleSystem(&faster_speed_particles_bottom, delta);
+    updateParticleSystem(&fastest_speed_particles_bottom, delta);
 }
 
 void spawn_icon_at(

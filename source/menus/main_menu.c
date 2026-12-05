@@ -720,7 +720,7 @@ void main_menu_loop() {
 
         if (new_state) {
             game_state = new_state;
-            free_particles();
+            reset_particles();
             break;
         }
     }

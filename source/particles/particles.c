@@ -444,6 +444,7 @@ void initParticleSystem(ParticleSystem* ps, const ParticleDefinition* cfg) {
 }
 
 void freeParticleData(ParticleData* d) {
+    if (!d) return;
     // Free deez nuts
     free(d->timeToLive);
     free(d->totalTimeToLive);

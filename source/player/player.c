@@ -45,6 +45,7 @@ ParticleSystem slow_speed_particles;
 ParticleSystem normal_speed_particles;
 ParticleSystem fast_speed_particles;
 ParticleSystem faster_speed_particles;
+ParticleSystem fastest_speed_particles;
 ParticleSystem coin_pickup_particles;
 
 PlayerAction player_actions[2][MAX_ACTIONS];

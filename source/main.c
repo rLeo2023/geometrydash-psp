@@ -131,6 +131,7 @@ ParticleSystem slow_speed_particles_bottom;
 ParticleSystem normal_speed_particles_bottom;
 ParticleSystem fast_speed_particles_bottom;
 ParticleSystem faster_speed_particles_bottom;
+ParticleSystem fastest_speed_particles_bottom;
 ParticleSystem end_wall_particles;
 ParticleSystem end_wall_firework;
 ParticleSystem level_complete_effect_p1;
@@ -140,6 +141,7 @@ float slow_speed_particles_timer = 0.f;
 float normal_speed_particles_timer = 0.f;
 float fast_speed_particles_timer = 0.f;
 float faster_speed_particles_timer = 0.f;
+float fastest_speed_particles_timer = 0.f;
 
 bool alt_title_screen;
 
@@ -295,6 +297,7 @@ void update_player_effects(float delta) {
     updateParticleSystem(&normal_speed_particles, delta);
     updateParticleSystem(&fast_speed_particles, delta);
     updateParticleSystem(&faster_speed_particles, delta);
+    updateParticleSystem(&fastest_speed_particles, delta);
     updateParticleSystem(&coin_pickup_particles, delta);
 }
 
@@ -332,6 +335,7 @@ void allocate_particles() {
     initParticleSystem(&normal_speed_particles, &speed_effect_normal);
     initParticleSystem(&fast_speed_particles, &speed_effect_fast);
     initParticleSystem(&faster_speed_particles, &speed_effect_vfast);
+    initParticleSystem(&fastest_speed_particles, &speed_effect_fastest);
     initParticleSystem(&coin_pickup_particles, &coin_pickup_effect);
 
     initParticleSystem(&end_wall_particles, &end_effect_portal);
@@ -359,6 +363,7 @@ void free_particles() {
     freeParticleData(&normal_speed_particles.data);
     freeParticleData(&fast_speed_particles.data);
     freeParticleData(&faster_speed_particles.data);
+    freeParticleData(&fastest_speed_particles.data);
     freeParticleData(&coin_pickup_particles.data);
 
     freeParticleData(&end_wall_particles.data);
@@ -367,16 +372,94 @@ void free_particles() {
     freeParticleData(&level_complete_effect_p2.data);
 }
 
+/* the same systems free_particles() releases, but without freeing: the
+ * arrays stay for reuse. free_particles() (called when a menu state ends)
+ * left them dangling: nothing ever re-allocates them (allocate_particles
+ * runs once at boot), so the next speed / drag / fire particle wrote into
+ * freed heap. With the pooled freeParticleData zeroing the struct it became
+ * a NULL write and crashed. This keeps them valid for the next state */
+void reset_particles() {
+    for (int i = 0; i < 2; i++) {
+        drag_particles[i].data.count = 0;
+        drag_particles[i].emitting = false;
+        drag_particles[i].active = false;
+        drag_particles_2[i].data.count = 0;
+        drag_particles_2[i].emitting = false;
+        drag_particles_2[i].active = false;
+        ship_fire_particles[i].data.count = 0;
+        ship_fire_particles[i].emitting = false;
+        ship_fire_particles[i].active = false;
+        robot_fire_particles[i].data.count = 0;
+        robot_fire_particles[i].emitting = false;
+        robot_fire_particles[i].active = false;
+        secondary_particles[i].data.count = 0;
+        secondary_particles[i].emitting = false;
+        secondary_particles[i].active = false;
+        ship_secondary_particles[i].data.count = 0;
+        ship_secondary_particles[i].emitting = false;
+        ship_secondary_particles[i].active = false;
+        burst_particles[i].data.count = 0;
+        burst_particles[i].emitting = false;
+        burst_particles[i].active = false;
+        land_particles[i].data.count = 0;
+        land_particles[i].emitting = false;
+        land_particles[i].active = false;
+        explosion_particles[i].data.count = 0;
+        explosion_particles[i].emitting = false;
+        explosion_particles[i].active = false;
+    }
+
+    brick_destroy_particles.data.count = 0;
+    brick_destroy_particles.emitting = false;
+    brick_destroy_particles.active = false;
+    glitter_particles.data.count = 0;
+    glitter_particles.emitting = false;
+    glitter_particles.active = false;
+    slow_speed_particles.data.count = 0;
+    slow_speed_particles.emitting = false;
+    slow_speed_particles.active = false;
+    normal_speed_particles.data.count = 0;
+    normal_speed_particles.emitting = false;
+    normal_speed_particles.active = false;
+    fast_speed_particles.data.count = 0;
+    fast_speed_particles.emitting = false;
+    fast_speed_particles.active = false;
+    faster_speed_particles.data.count = 0;
+    faster_speed_particles.emitting = false;
+    faster_speed_particles.active = false;
+    fastest_speed_particles.data.count = 0;
+    fastest_speed_particles.emitting = false;
+    fastest_speed_particles.active = false;
+    coin_pickup_particles.data.count = 0;
+    coin_pickup_particles.emitting = false;
+    coin_pickup_particles.active = false;
+
+    end_wall_particles.data.count = 0;
+    end_wall_particles.emitting = false;
+    end_wall_particles.active = false;
+    end_wall_firework.data.count = 0;
+    end_wall_firework.emitting = false;
+    end_wall_firework.active = false;
+    level_complete_effect_p1.data.count = 0;
+    level_complete_effect_p1.emitting = false;
+    level_complete_effect_p1.active = false;
+    level_complete_effect_p2.data.count = 0;
+    level_complete_effect_p2.emitting = false;
+    level_complete_effect_p2.active = false;
+}
+
 void init_particles(Color p1_color, Color p2_color) {    
     slow_speed_particles.stationary = true;
     normal_speed_particles.stationary = true;
     fast_speed_particles.stationary = true;
     faster_speed_particles.stationary = true;
+    fastest_speed_particles.stationary = true;
 
     slow_speed_particles.affectedByMirror = false;
     normal_speed_particles.affectedByMirror = false;
     fast_speed_particles.affectedByMirror = false;
     faster_speed_particles.affectedByMirror = false;
+    fastest_speed_particles.affectedByMirror = false;
 
     end_wall_firework.affectedByMirror = false;
 
@@ -406,6 +489,7 @@ void init_particles(Color p1_color, Color p2_color) {
     normal_speed_particles.depth = 0.6f;
     fast_speed_particles.depth = 0.6f;
     faster_speed_particles.depth = 0.6f;
+    fastest_speed_particles.depth = 0.6f;
 
     // Its particles spiral inwards, so they start at you and fall into the portal
     end_wall_particles.depth = 0.7f;
@@ -518,6 +602,10 @@ void init_particles(Color p1_color, Color p2_color) {
     faster_speed_particles.cfg.startColorRed   = 230 / 255.f;
     faster_speed_particles.cfg.startColorGreen = 65 / 255.f;
     faster_speed_particles.cfg.startColorBlue  = 255 / 255.f;
+
+    fastest_speed_particles.cfg.startColorRed   = 255 / 255.f;
+    fastest_speed_particles.cfg.startColorGreen = 65 / 255.f;
+    fastest_speed_particles.cfg.startColorBlue  = 65 / 255.f;
 
     coin_pickup_particles.cfg.startColorRed   = 255 / 255.f;
     coin_pickup_particles.cfg.startColorGreen = 190 / 255.f;
@@ -827,6 +915,7 @@ void game_loop() {
             normal_speed_particles_bottom.emitting = false;
             fast_speed_particles_bottom.emitting = false;
             faster_speed_particles_bottom.emitting = false;
+            fastest_speed_particles_bottom.emitting = false;
             
             if (physics_delta > 0.5f) physics_delta = STEPS_DT_UNMOD; // Avoid spiral of death
 
@@ -1327,6 +1416,13 @@ void game_loop() {
             if (faster_speed_particles_timer > 0) {
                 faster_speed_particles_timer -= delta;
             }
+
+            fastest_speed_particles.emitterX = calc_x_speed_particles;
+            fastest_speed_particles.emitterY = calc_y_speed_particles;
+            fastest_speed_particles.emitting = fastest_speed_particles_timer > 0;
+            if (fastest_speed_particles_timer > 0) {
+                fastest_speed_particles_timer -= delta;
+            }
             
             end_wall_particles.emitterX = level_info.wall_x - 15;
             end_wall_particles.emitterY = level_info.wall_y;
@@ -1523,7 +1619,7 @@ void game_loop() {
 #ifdef __PSP__
     psp_log("teardown: cfg_save done\n");
 #endif
-    free_particles();
+    reset_particles();
 
 #ifdef __PSP__
     psp_log("teardown: free_particles done\n");
@@ -1608,6 +1704,9 @@ void game_assets_init() {
 
     initParticleSystem(&faster_speed_particles_bottom, &speed_effect_vfast);
     faster_speed_particles_bottom.relativeStationary = true;
+
+    initParticleSystem(&fastest_speed_particles_bottom, &speed_effect_fastest);
+    fastest_speed_particles_bottom.relativeStationary = true;
 
     
 }
@@ -1799,6 +1898,10 @@ int main(int argc, char* argv[]) {
         faster_speed_particles_bottom.cfg.startColorRed = 230 / 255.f;
         faster_speed_particles_bottom.cfg.startColorGreen = 65 / 255.f;
         faster_speed_particles_bottom.cfg.startColorBlue = 255 / 255.f;
+
+        fastest_speed_particles_bottom.cfg.startColorRed = 255 / 255.f;
+        fastest_speed_particles_bottom.cfg.startColorGreen = 65 / 255.f;
+        fastest_speed_particles_bottom.cfg.startColorBlue = 65 / 255.f;
 
         switch (game_state) {
             case STATE_MAIN_MENU:

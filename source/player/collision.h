@@ -105,6 +105,7 @@ void apply_pending_teleport(Player *player);
 #define NORMAL_SPEED_PORTAL 201
 #define FAST_SPEED_PORTAL 202
 #define FASTER_SPEED_PORTAL 203
+#define FASTEST_SPEED_PORTAL 1334
 
 #define DUAL_PORTAL 286
 #define DIVORCE_PORTAL 287

@@ -248,6 +248,12 @@ float snap_player(Vec2D diff, Player *player) {
             threshold = 2;
             stairs[1].x = (player->mini ? 90 : 180);
             break;
+        case SPEED_FASTEST:
+            // GD 2.1 / gd3ds: 4x uses the same snap table as 3x
+            memcpy(&stairs, &fasterSpeedSnaps, sizeof(Vec2D) * 3);
+            threshold = 2;
+            stairs[1].x = (player->mini ? 90 : 180);
+            break;
         default:
             memcpy(&stairs, &defaultSpeedSnaps, sizeof(Vec2D) * 3);
             threshold = 1;
@@ -1046,6 +1052,24 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 if (state.speed != SPEED_FASTER) {
                     state.speed = SPEED_FASTER;
                     faster_speed_particles_timer = 0.7f;
+                }
+            }
+            break;
+
+        case FASTEST_SPEED_PORTAL:
+            if (!GET_ACTIVATED(obj)) {
+                SET_ACTIVATED(obj, true);
+
+                UseEffect *effect = add_use_effect(objects.x[obj], objects.y[obj], obj, &speed_collide_effect, get_use_effect_array_ptr(GFX_TOP));
+                if (effect) {
+                    effect->def.colorR = 255 / 255.f;
+                    effect->def.colorG = 65  / 255.f;
+                    effect->def.colorB = 65  / 255.f;
+                }
+
+                if (state.speed != SPEED_FASTEST) {
+                    state.speed = SPEED_FASTEST;
+                    fastest_speed_particles_timer = 0.7f;
                 }
             }
             break;

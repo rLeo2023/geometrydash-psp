@@ -52,6 +52,7 @@ extern ParticleSystem slow_speed_particles_bottom;
 extern ParticleSystem normal_speed_particles_bottom;
 extern ParticleSystem fast_speed_particles_bottom;
 extern ParticleSystem faster_speed_particles_bottom;
+extern ParticleSystem fastest_speed_particles_bottom;
 extern ParticleSystem end_wall_particles;
 extern ParticleSystem end_wall_firework;
 extern ParticleSystem level_complete_effect_p1;
@@ -61,6 +62,7 @@ extern float slow_speed_particles_timer;
 extern float normal_speed_particles_timer;
 extern float fast_speed_particles_timer;
 extern float faster_speed_particles_timer;
+extern float fastest_speed_particles_timer;
 
 #define SCREEN_WIDTH  400
 #define SCREEN_BOT_WIDTH  320
@@ -126,6 +128,7 @@ extern bool fixed_dt;
 
 void allocate_particles();
 void free_particles();
+void reset_particles();
 void init_particles(Color p1_color, Color p2_color);
 void update_player_effects(float delta);
 
