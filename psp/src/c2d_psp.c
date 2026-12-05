@@ -1793,10 +1793,15 @@ static void *PSP_VramAlloc( int size )
 	return (void *)((u32)sceGeEdramGetAddr() + at );
 }
 
-// the sheets that live in VRAM: loaded at start, never freed
+// NOTE (real-PSP VRAM corruption): keeping sheets in VRAM caused corrupted
+// block/object textures on real PSP hardware (not reproducible in PPSSPP).
+// The bump allocator also never frees/reclaims VRAM, so it's only safe for
+// one permanent sheet. Disabled until VRAM layout/lifetime is proven safe on
+// hardware. If re-enabled, verify on real PSP with a heavy level (Fingerdash).
 static bool PSP_SheetInVram( const char *path )
 {
-	return strstr( path, "/sprites.psheet" ) != NULL;
+	(void)path;
+	return false;
 }
 
 C2D_SpriteSheet C2D_SpriteSheetLoad( const char *filename )
