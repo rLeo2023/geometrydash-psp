@@ -757,6 +757,23 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 SET_ACTIVATED(obj, true);
             }
             break;
+        case TOGGLE_ORB:
+            if (!GET_COLLIDED(obj)) add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_collide_effect, get_use_effect_array_ptr(GFX_TOP));
+            if (!GET_ACTIVATED(obj) && state.input.holdJump && (player->buffering_state == BUFFER_READY || state.input.pressedJump)) {
+                int tgt = 0; bool activate = false; bool spawn_only = objects.touch_triggered[obj];
+                trig2_get_toggle(obj, &tgt, &activate, &spawn_only);
+                if (spawn_only) trig2_spawn_group(tgt);
+                else trig2_toggle_group(tgt, activate);
+                UseEffect *effect = add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_use_effect, get_use_effect_array_ptr(GFX_TOP));
+                if (effect) {
+                    effect->def.colorR = 1.f;
+                    effect->def.colorG = 0.8f;
+                    effect->def.colorB = 0.f;
+                }
+                player->last_orb_pressed = obj;
+                SET_ACTIVATED(obj, true);
+            }
+            break;
         case GRAVITY_DASH_ORB:
             if (!GET_COLLIDED(obj)) add_use_effect(objects.x[obj], objects.y[obj], obj, &orb_collide_effect, get_use_effect_array_ptr(GFX_TOP));
             if (!GET_ACTIVATED(obj) && (state.input.holdJump) && player->buffering_state == BUFFER_READY && !player->dashing) {
@@ -1439,9 +1456,9 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
         case KEY_OBJ:
             if (!GET_ACTIVATED(obj)) {
                 SET_ACTIVATED(obj, true);
+                trig2_item_take(obj);
 
                 if (!state.practice_mode) {
-                    trig2_item_take(obj);
                     float key_scale = OBJ_SCALE(obj);
                     key_effect_spawn(objects.x[obj], objects.y[obj],
                                      game_objects[KEY_OBJ].texture,

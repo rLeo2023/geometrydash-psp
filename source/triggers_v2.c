@@ -283,7 +283,7 @@ static bool is_color_trigger(int id) {
 }
 
 static bool has_params(int id) {
-    return is_v2_trigger(id) || is_color_trigger(id);
+    return is_v2_trigger(id) || is_color_trigger(id) || id == 1594 /* TOGGLE_ORB */;
 }
 
 static Trig *new_trig(int obj) {
@@ -660,6 +660,23 @@ static void toggle_group_ex(int g, bool on, bool spawn) {
 
 static void toggle_group(int g, bool on) {
     toggle_group_ex(g, on, false);
+}
+
+void trig2_toggle_group(int g, bool on) {
+    toggle_group(g, on);
+}
+
+void trig2_spawn_group(int g) {
+    run_spawn(g);
+}
+
+bool trig2_get_toggle(int obj, int *group, bool *activate, bool *spawn_only_flag) {
+    if (!trig_of || obj < 0 || obj >= nobjs || trig_of[obj] < 0) return false;
+    Trig *t = &trigs[trig_of[obj]];
+    if (group) *group = t->target;
+    if (activate) *activate = t->activate;
+    if (spawn_only_flag) *spawn_only_flag = t->spawn_only;
+    return true;
 }
 
 /* ---- easing (cocos2d's, which GD uses) ------------------------------ */

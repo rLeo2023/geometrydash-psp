@@ -48,6 +48,11 @@ bool trig2_object_hidden(int obj);
 extern float *trig2_obj_scale;
 #define OBJ_SCALE(o) (trig2_obj_scale ? trig2_obj_scale[o] : 1.f)
 
+// orbs/other objects: toggle or spawn a group directly
+void trig2_toggle_group(int g, bool on);
+void trig2_spawn_group(int g);
+bool trig2_get_toggle(int obj, int *group, bool *activate, bool *spawn_only_flag);
+
 // practice.c: the groups' state in a checkpoint
 void *trig2_save(void);
 void trig2_restore(const void *snapshot);
