@@ -14,7 +14,7 @@
 
 #ifdef __PSP__
 // 100 checkpoints * (2*Player + trig2/color snapshots) is too much for PSP RAM
-#define MAX_CHECKPOINTS 25
+#define MAX_CHECKPOINTS 50
 #else
 #define MAX_CHECKPOINTS 100
 #endif

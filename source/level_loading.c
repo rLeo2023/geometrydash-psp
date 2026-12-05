@@ -2001,6 +2001,19 @@ void unload_level() {
 }
 
 char *get_level_name(char *data_ptr) {
+    // .gdlvl files are base64(gzip(inner xml/plist)), so k2 isn't in raw data
+    if (strncmp(data_ptr, "<?xml", 5) != 0 && strncmp(data_ptr, "<plist", 6) != 0 && strncmp(data_ptr, "<d>", 3) != 0) {
+        char *b64 = strdup(data_ptr);
+        if (b64) {
+            char *decompressed = decompress_gdlvl_data(b64);
+            free(b64);
+            if (decompressed) {
+                char *name = extract_gmd_key((const char *)decompressed, "k2", "s");
+                free(decompressed);
+                if (name) return name;
+            }
+        }
+    }
     return extract_gmd_key((const char *) data_ptr, "k2", "s");
 }
 
