@@ -506,6 +506,8 @@ void trig2_free(void) {
 
 /* ---- group state ---------------------------------------------------- */
 
+bool trig2_is_trigger(int obj);
+bool trig2_spawn_only(int obj);
 static bool is_trigger_obj(int obj) {
     int id = objects.id[obj];
     // (a text and a counter label have no sprite either, but they move:
@@ -513,7 +515,9 @@ static bool is_trigger_obj(int obj) {
     // stayed up where the level put it while the "/ 10" beside it dropped
     // with the group, so it was drawn above the screen and never showed)
     if (id == TEXT_OBJECT || id == COUNTER_LABEL) return false;
-    return id > 0 && id < GAME_OBJECT_COUNT && game_objects[id].texture < 0;
+    // Skip only real triggers (by ID/type), not visual objects that happen
+    // to have no base texture (e.g. 2.1 gradient objects).
+    return is_color_trigger(id) || trig2_spawn_only(obj) || has_params(id) || trig2_is_trigger(obj);
 }
 
 // every grouped object where its groups' offsets put it, and off when one
