@@ -1642,7 +1642,10 @@ void psp_frame_overlay(void) {
     PSP_OverlayBegin(top, bot);
     C2D_ViewReset();
     change_blending(false);
+    u32 prev_tint = draw_text_tint;
+    draw_text_tint = C2D_Color32(255, 255, 255, 110);
     draw_text(&bigFont_fontCharset, &bigFont_sheet, 5, 14, 0.4f, 0.4f, 0, false, "FPS: %d", shown);
+    draw_text_tint = prev_tint;
 }
 #endif
 
