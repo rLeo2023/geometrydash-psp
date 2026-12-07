@@ -362,6 +362,15 @@ static float* alloc_array(int count) {
 }
 
 void initParticleData(ParticleData* d, int capacity) {
+    // a pooled slot keeps its arrays after going offscreen: reuse them when
+    // they are big enough. The PSP zeroes every fresh heap page, so the
+    // malloc/free churn of a first pass over a part hitches; reusing the
+    // warm blocks removes it (a second pass ran smooth for that same reason)
+    if (d->timeToLive && d->capacity >= capacity) {
+        d->count = 0;
+        return;
+    }
+    if (d->timeToLive) freeParticleData(d); // too small for the new system
     d->count = 0;
     d->capacity = capacity;
 
@@ -484,6 +493,10 @@ void freeParticleData(ParticleData* d) {
     free(d->degreesPerSecond);
     free(d->radius);
     free(d->deltaRadius);
+
+    // pooled slots check these to know they can reuse their arrays: leave
+    // them null so a freed slot is not read as a warm one
+    memset(d, 0, sizeof(*d));
 }
 
 void drawParticleSystem(ParticleSystem* ps, float x_offset, float y_offset, float opacity) {

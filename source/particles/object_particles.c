@@ -11,8 +11,11 @@ ParticleSystem brick_destroy_particles;
 
 void init_op_system() {
     for (size_t i = 0; i < MAX_OBJECT_PS; i++) {
+        freeParticleData(&object_particle[i].ps.data);
         object_particle[i].id = -1;
         object_particle[i].occupied = false;
+        object_particle[i].ps.emitting = false;
+        object_particle[i].ps.active = false;
     }
 }
 
@@ -90,10 +93,15 @@ int load_object_particles(int id, const ParticleDefinition *cfg, bool stationary
 }
 
 void free_object_particles() {
+    // level unload: free everything (README says so). The offscreen reuse
+    // during play gives the perf win; keeping pools across level unload
+    // bloats RAM and leaves stale state.
     for (size_t i = 0; i < MAX_OBJECT_PS; i++) {
-        if (object_particle[i].occupied) {
-            freeParticleData(&object_particle[i].ps.data);
-        }
+        freeParticleData(&object_particle[i].ps.data);
+        object_particle[i].occupied = false;
+        object_particle[i].id = -1;
+        object_particle[i].ps.emitting = false;
+        object_particle[i].ps.active = false;
     }
 }
 
@@ -110,7 +118,10 @@ static void remove_offscreen_object_particles() {
 
             if (x < -60 || x >= (SCREEN_WIDTH / SCALE) + 60 || y < -60 || y >= (SCREEN_HEIGHT / SCALE) + 60) {
                 object_particle[i].occupied = false;
-                freeParticleData(&object_particle[i].ps.data);
+                // the arrays stay allocated (initParticleData reuses them when
+                // the same or another system needs the slot again): freeing
+                // and re-mallocing them every time an object goes offscreen
+                // and comes back hitches the first pass over a part
             }
         }
     }

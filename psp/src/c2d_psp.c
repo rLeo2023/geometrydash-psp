@@ -262,6 +262,30 @@ static void GE_Tex( C3D_Tex *tex )
 		op->tex = tex;
 }
 
+static C3D_Tex *ge_tex;
+static void *ge_clut;
+static u8 ge_filter;
+static bool ge_tex_valid;
+static bool ge_additive;
+
+static inline bool PSP_IsAdditive( int o, int s, int d, unsigned df )
+{
+	return o == GU_ADD && s == GU_SRC_ALPHA && d == GU_FIX && df == 0xffffff;
+}
+
+static inline void PSP_SyncClut( void )
+{
+	if( !ge_tex_valid || !ge_tex || ge_tex->psm != GU_PSM_T8 )
+		return;
+	void *want = ( ge_additive && ge_tex->clut_add ) ? ge_tex->clut_add : ge_tex->clut;
+	if( want != ge_clut )
+	{
+		sceGuClutMode( GU_PSM_8888, 0, 0xff, 0 );
+		sceGuClutLoad( 256 / 8, want );
+		ge_clut = want;
+	}
+}
+
 static void GE_Blend( int o, int s, int d, unsigned sf, unsigned df )
 {
 	GeOp *op;
@@ -270,6 +294,8 @@ static void GE_Blend( int o, int s, int d, unsigned sf, unsigned df )
 	{
 		psp_blend_changes++;
 		sceGuBlendFunc( o, s, d, sf, df );
+		ge_additive = PSP_IsAdditive( o, s, d, df );
+		PSP_SyncClut();
 		return;
 	}
 	if(( op = GE_Op( OP_BLEND )))
@@ -343,6 +369,8 @@ static void GE_EndDeferred( void )
 {
 	deferring = false;
 	sceGuBlendFunc( cur_blend.op, cur_blend.s, cur_blend.d, cur_blend.sf, cur_blend.df );
+	ge_additive = PSP_IsAdditive( cur_blend.op, cur_blend.s, cur_blend.d, cur_blend.df );
+	PSP_SyncClut();
 }
 
 static void GE_Replay( void )
@@ -366,6 +394,8 @@ static void GE_Replay( void )
 			break;
 		case OP_BLEND:
 			sceGuBlendFunc( op->blend.op, op->blend.s, op->blend.d, op->blend.sf, op->blend.df );
+			ge_additive = PSP_IsAdditive( op->blend.op, op->blend.s, op->blend.d, op->blend.df );
+			PSP_SyncClut();
 			break;
 		case OP_SCISSOR:
 			sceGuScissor( op->sc.x0, op->sc.y0, op->sc.x1 - op->sc.x0, op->sc.y1 - op->sc.y0 );
@@ -381,6 +411,8 @@ static void GE_Replay( void )
 	}
 	defer_nops = defer_nverts = 0;
 	sceGuBlendFunc( cur_blend.op, cur_blend.s, cur_blend.d, cur_blend.sf, cur_blend.df );
+	ge_additive = PSP_IsAdditive( cur_blend.op, cur_blend.s, cur_blend.d, cur_blend.df );
+	PSP_SyncClut();
 }
 
 bool psp_merged_bottom_now( void )
@@ -470,14 +502,14 @@ citro2d internals (utils/c2d_internal.h)
 // what the GE has now, so switching back and forth costs nothing when it
 // didn't change (the game sets the texture for nearly every sprite).
 // ge_tex_valid is cleared when a new frame starts
-static C3D_Tex *ge_tex;
-static void *ge_clut;
-static u8 ge_filter;
-static bool ge_tex_valid;
+// ge_tex / ge_clut / ge_filter / ge_tex_valid / ge_additive declared above GE_Blend
 
 static void PSP_SetTexture( C3D_Tex *tex )
 {
-	if( ge_tex_valid && tex == ge_tex && ( !tex || tex->filter == ge_filter ))
+	void *want_clut = ( tex && tex->psm == GU_PSM_T8 )
+		? (( ge_additive && tex->clut_add ) ? tex->clut_add : tex->clut )
+		: NULL;
+	if( ge_tex_valid && tex == ge_tex && ( !tex || ( tex->filter == ge_filter && ( tex->psm != GU_PSM_T8 || want_clut == ge_clut ))))
 		return;
 	ge_tex = tex;
 	ge_tex_valid = true;
@@ -491,12 +523,12 @@ static void PSP_SetTexture( C3D_Tex *tex )
 	ge_filter = tex->filter;
 
 	sceGuEnable( GU_TEXTURE_2D );
-	if( tex->psm == GU_PSM_T8 && tex->clut != ge_clut )
+	if( tex->psm == GU_PSM_T8 && want_clut != ge_clut )
 	{
-		// 1 KB read by the GE each time: only when the page changes
+		// 1 KB read by the GE each time: only when the page or blend mode changes
 		sceGuClutMode( GU_PSM_8888, 0, 0xff, 0 );
-		sceGuClutLoad( 256 / 8, tex->clut );
-		ge_clut = tex->clut;
+		sceGuClutLoad( 256 / 8, want_clut );
+		ge_clut = want_clut;
 	}
 	sceGuTexMode( tex->psm, 0, 0, tex->swizzled );
 	sceGuTexImage( 0, tex->width, tex->height, tex->width, tex->data );
@@ -1469,6 +1501,7 @@ bool C3D_FrameBegin( u8 flags )
 	C2D_Prepare();
 	defer_nops = defer_nverts = 0;
 	sceGuBlendFunc( cur_blend.op, cur_blend.s, cur_blend.d, cur_blend.sf, cur_blend.df );
+	ge_additive = PSP_IsAdditive( cur_blend.op, cur_blend.s, cur_blend.d, cur_blend.df );
 	place = PSP_Place( cur_target );
 	comb_dirty = true;
 	if( psp_view == PSP_VIEW_MERGED && cur_target && cur_target->screen == GFX_BOTTOM )
@@ -1861,6 +1894,20 @@ C2D_SpriteSheet C2D_SpriteSheetLoad( const char *filename )
 			t->clut = memalign( 16, 256 * 4 );
 			if( !t->clut || fread( t->clut, 4, 256, f ) != 256 )
 				goto fail;
+			t->clut_add = memalign( 16, 256 * 4 );
+			if( t->clut_add )
+			{
+				const u32 *src = (const u32 *)t->clut;
+				u32 *dst = (u32 *)t->clut_add;
+				for( int j = 0; j < 256; j++ )
+				{
+					u32 c = src[j];
+					u32 a = c >> 24;
+					u32 a2 = ( a * a + 127 ) / 255;
+					dst[j] = ( c & 0x00ffffffu ) | ( a2 << 24 );
+				}
+				sceKernelDcacheWritebackRange( t->clut_add, 256 * 4 );
+			}
 		}
 
 		size = PSP_PsmBytes( pg.psm, pg.w * pg.h );
@@ -1984,6 +2031,7 @@ void C2D_SpriteSheetFree( C2D_SpriteSheet sheet )
 			if( !sheet->pages[i].in_vram )
 				free( sheet->pages[i].data );
 			free( sheet->pages[i].clut );
+			free( sheet->pages[i].clut_add );
 		}
 		free( sheet->pages );
 	}

@@ -70,7 +70,15 @@ typedef struct {
 
     u8 *activated;
     u8 *collided;
+#ifdef __PSP__
+    u8 *obj_flags; // bit 0: dont_fade (key 64), bit 1: dont_enter (key 67)
+#endif
 } ObjectsArray;
+
+#ifdef __PSP__
+#define OBJ_FLAG_DONT_FADE  1
+#define OBJ_FLAG_DONT_ENTER 2
+#endif
 
 typedef struct {
     int fromRed;

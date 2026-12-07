@@ -24,6 +24,10 @@ typedef struct LevelData {
     bool coin1;
     bool coin2;
     bool coin3;
+    // the level's LDM choice, gd3ds-2.1 style: 0 never chose (the automatic
+    // heuristics decide; zero-init & old saves safe), -1 the player turned it
+    // off, 1 the player turned it on (the pause menu's Performance toggle writes it)
+    signed char ldm_set;
 } LevelData;
 
 extern LevelData level_data;

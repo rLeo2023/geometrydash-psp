@@ -940,6 +940,10 @@ void game_loop() {
                 u32 planned = (u32)(accumulator / STEPS_DT_UNMOD);
                 pi_begin_frame((u32)frame_window_start, (u32)now, planned ? planned : 1);
 
+#ifdef __PSP__
+                frame_p1_swept = false;
+                frame_p2_swept = false;
+#endif
                 // Run simulation in fixed steps
                 while (accumulator >= STEPS_DT_UNMOD) {
                     u64 start_physics = svcGetSystemTick();
@@ -960,6 +964,18 @@ void game_loop() {
                     trail = &trail_p1;
                     wave_trail = &wave_trail_p1;
                     handle_player(&state.player);
+#ifdef __PSP__
+                    if (!frame_p1_swept) {
+                        frame_p1_minx = frame_p1_maxx = state.player.x;
+                        frame_p1_miny = frame_p1_maxy = state.player.y;
+                        frame_p1_swept = true;
+                    } else {
+                        if (state.player.x < frame_p1_minx) frame_p1_minx = state.player.x;
+                        if (state.player.x > frame_p1_maxx) frame_p1_maxx = state.player.x;
+                        if (state.player.y < frame_p1_miny) frame_p1_miny = state.player.y;
+                        if (state.player.y > frame_p1_maxy) frame_p1_maxy = state.player.y;
+                    }
+#endif
                     handle_mirror_transition();
 
                     state.level_progress = (state.player.x / level_info.last_obj_x) * 100;
@@ -982,6 +998,18 @@ void game_loop() {
                         trail = &trail_p2;
                         wave_trail = &wave_trail_p2;
                         handle_player(&state.player2);
+#ifdef __PSP__
+                        if (!frame_p2_swept) {
+                            frame_p2_minx = frame_p2_maxx = state.player2.x;
+                            frame_p2_miny = frame_p2_maxy = state.player2.y;
+                            frame_p2_swept = true;
+                        } else {
+                            if (state.player2.x < frame_p2_minx) frame_p2_minx = state.player2.x;
+                            if (state.player2.x > frame_p2_maxx) frame_p2_maxx = state.player2.x;
+                            if (state.player2.y < frame_p2_miny) frame_p2_miny = state.player2.y;
+                            if (state.player2.y > frame_p2_maxy) frame_p2_maxy = state.player2.y;
+                        }
+#endif
 
                         if (state.dead) break;
                     }
@@ -1102,8 +1130,13 @@ void game_loop() {
 #endif
             handle_triggers();
 #ifdef __PSP__
-            trig2_update(delta); // moves, fades, spawns, pulses
-            obj_anim_tick(delta); // fire, water, monsters (graphics.c)
+            {
+                // Keep triggers synchronized with physics steps (prevents long moves/follows
+                // like Future Funk's 73% speed-portal FollowPlayerY from expiring early during FPS dips)
+                float trig_dt = state.dead ? delta : (steps * STEPS_DT);
+                trig2_update(trig_dt); // moves, fades, spawns, pulses
+                obj_anim_tick(delta); // fire, water, monsters (graphics.c)
+            }
 #endif
             handle_col_triggers();
             calculate_lbg();
@@ -1185,14 +1218,24 @@ void game_loop() {
         u32 perf_t0 = sceKernelGetSystemTimeLow(), perf_t1 = 0, perf_t2 = 0;
 #endif
 
-        // Update normal trails just before render so the trail head follows the
-        // ship at the same position the player is drawn at. (Updating after FrameEnd
-        // made it one rendered frame behind - very visible at 30 fps / x3.)
-        if (!game_paused && !settingsState.lowDetailMode) {
-            MotionTrail_Update(&trail_p1, delta);
-            update_p1_trail(&state.player, 0);
-            MotionTrail_Update(&trail_p2, delta);
-            update_p1_trail(&state.player2, 1);
+        // Update trails just before render so the trail heads follow the
+        // ship and wave at the exact position drawn this frame. (Updating after
+        // FrameEnd left them one rendered frame behind - very visible below 60 fps.)
+        if (!game_paused) {
+            if (!settingsState.lowDetailMode) {
+                MotionTrail_Update(&trail_p1, delta);
+                update_p1_trail(&state.player, 0);
+                MotionTrail_Update(&trail_p2, delta);
+                update_p1_trail(&state.player2, 1);
+            }
+#ifdef __PSP__
+            u64 start_wave = svcGetSystemTick();
+#endif
+            MotionTrail_UpdateWaveTrail(&wave_trail_p1, delta);
+            MotionTrail_UpdateWaveTrail(&wave_trail_p2, delta);
+#ifdef __PSP__
+            psp_wave_update_us = (u32)((svcGetSystemTick() - start_wave) / CPU_TICKS_PER_MSEC * 1000);
+#endif
         }
 
         // Render the scene
@@ -1435,16 +1478,7 @@ void game_loop() {
             u64 ticks_part = end_part - start_part;
             particle_calc_time = ticks_part / CPU_TICKS_PER_MSEC;
 
-            // Update trails
-#ifdef __PSP__
-            u64 start_wave = svcGetSystemTick();
-#endif
-            MotionTrail_UpdateWaveTrail(&wave_trail_p1, delta);
-            MotionTrail_UpdateWaveTrail(&wave_trail_p2, delta);
-#ifdef __PSP__
-            psp_wave_update_us = (u32)((svcGetSystemTick() - start_wave) / CPU_TICKS_PER_MSEC * 1000);
-#endif
-            // normal trails updated just before render (see above FrameBegin)
+            // Trails (normal + wave) are updated just before FrameBegin above
             // If not dual, fade the p2 wave trial
             if (!state.dual) {
                 if (wave_trail_p2.opacity > 0) wave_trail_p2.opacity -= (0.02f * STEPS_HZ) * delta;

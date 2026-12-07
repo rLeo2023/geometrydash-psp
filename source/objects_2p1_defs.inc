@@ -971,7 +971,7 @@ static const ObjectHitbox hitbox1751[] = {
 };
 
 static const ObjectHitbox hitbox1755[] = {
-    { HITBOX_SPECIAL, 0.00, 0.00, 30.00, 30.00, COLLISION_NONE },
+    { HITBOX_SPECIAL, 0.00, 0.00, 30.00, 30.00, COLLISION_BOX },
 };
 
 static const ChildSprite children1758[] = {
@@ -1143,7 +1143,7 @@ static const ChildSprite children1810[] = {
 };
 
 static const ObjectHitbox hitbox1813[] = {
-    { HITBOX_SPECIAL, 0.00, 0.00, 30.00, 30.00, COLLISION_NONE },
+    { HITBOX_SPECIAL, 0.00, 0.00, 30.00, 30.00, COLLISION_BOX },
 };
 
 static const ObjectHitbox hitbox1816[] = {
@@ -1151,7 +1151,7 @@ static const ObjectHitbox hitbox1816[] = {
 };
 
 static const ObjectHitbox hitbox1829[] = {
-    { HITBOX_SPECIAL, 0.00, 0.00, 30.00, 30.00, COLLISION_NONE },
+    { HITBOX_SPECIAL, 0.00, 0.00, 30.00, 30.00, COLLISION_BOX },
 };
 
 static const ChildSprite children1831[] = {
@@ -1232,7 +1232,7 @@ static const ChildSprite children1858[] = {
 };
 
 static const ObjectHitbox hitbox1859[] = {
-    { HITBOX_SPECIAL, 0.00, 0.00, 30.00, 30.00, COLLISION_NONE },
+    { HITBOX_SPECIAL, 0.00, 0.00, 30.00, 30.00, COLLISION_BOX },
 };
 
 static const ChildSprite children1860[] = {

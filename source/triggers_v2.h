@@ -43,6 +43,8 @@ void trig2_pulse_channels(void);
 void trig2_object_color(int obj, int col_type, Color *color, float *opacity);
 // graphics.c: whether its groups' alpha is 0, so it draws nothing
 bool trig2_object_hidden(int obj);
+// player.c: whether HIDE_PLAYER_TRIGGER (1612) hid the player
+bool trig2_player_hidden(void);
 
 // each object's size (key 32), NULL with no level
 extern float *trig2_obj_scale;
@@ -52,6 +54,10 @@ extern float *trig2_obj_scale;
 void trig2_toggle_group(int g, bool on);
 void trig2_spawn_group(int g);
 bool trig2_get_toggle(int obj, int *group, bool *activate, bool *spawn_only_flag);
+// original Y position of an object before move triggers (for portal camera bounds)
+float trig2_orig_y(int obj);
+// custom saw rotation speed (key 97) / disable rotation (key 98)
+bool trig2_rot_override(int obj, float *speed_out);
 
 // practice.c: the groups' state in a checkpoint
 void *trig2_save(void);

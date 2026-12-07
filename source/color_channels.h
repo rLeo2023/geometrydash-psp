@@ -70,8 +70,8 @@ typedef struct {
 } ColTriggerBuffer;
 
 #ifdef __PSP__
-// 2.0 channels that copy another one, with an HSV change, all the time
-#define MAX_COPY_LINKS 48
+// 2.0/2.1 channels that copy another one, with an HSV change, all the time
+#define MAX_COPY_LINKS 512
 typedef struct {
     u16 ch, src;
     bool s_add, v_add;
@@ -144,6 +144,12 @@ void init_col_channels();
 void handle_col_channel(int chan);
 void handle_col_triggers();
 void handle_triggers();
+#ifdef __PSP__
+// Full-frame swept player bounds across all 240Hz substeps for touch triggers
+extern float frame_p1_minx, frame_p1_maxx, frame_p1_miny, frame_p1_maxy;
+extern float frame_p2_minx, frame_p2_maxx, frame_p2_miny, frame_p2_maxy;
+extern bool frame_p1_swept, frame_p2_swept;
+#endif
 void upload_color_to_buffer(int channel, u32 color, float seconds);
 void upload_to_buffer(int obj, int channel);
 int convert_one_point_nine_channel(int channel);

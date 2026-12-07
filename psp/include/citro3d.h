@@ -70,6 +70,7 @@ void C3D_TexEnvFunc(C3D_TexEnv *env, C3D_TexEnvMode mode, int param);
 typedef struct C3D_Tex {
 	void *data;
 	void *clut;        // T8 pages: 256 RGBA entries
+	void *clut_add;    // T8 pages: alpha-squared CLUT for additive blending (3DS TEV / GD premul)
 	u16 width, height; // power of two
 	u8 psm;            // GU_PSM_*
 	u8 filter;         // GPU_NEAREST / GPU_LINEAR

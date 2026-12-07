@@ -135,10 +135,46 @@ const float spider_jump_heights[SPEED_COUNT][JUMP_TYPES_COUNT][2] = {
     }
 };
 
-// the jump velocity a pad/orb gives, on the spider's own table when it is one
+// GD 2.1's robot jump table (RED_ORB scaled 0.95x cube for PSP's cube gravity on robot)
+const float robot_jump_heights[SPEED_COUNT][JUMP_TYPES_COUNT][2] = {
+    { // SLOW
+    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {516.132, 412.9056},
+    /* BLUE PAD   */ {-345.6, -276.48}, /* BLUE ORB   */ {-229.392, -183.519},
+    /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {412.938, 330.372},
+    /* RED ORB    */ {752.00, 601.60},  /* RED PAD    */ {1080, 864},
+    },
+    { // NORMAL
+    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {543.348, 434.6784},
+    /* BLUE PAD   */ {-345.6, -276.48}, /* BLUE ORB   */ {-241.488, -193.185},
+    /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {434.7, 347.76},
+    /* RED ORB    */ {791.48, 633.18},  /* RED PAD    */ {1080, 864},
+    },
+    { // FAST
+    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {555.012, 444.0096},
+    /* BLUE PAD   */ {-345.6, -276.48}, /* BLUE ORB   */ {-246.672, -197.343},
+    /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {443.988, 355.212},
+    /* RED ORB    */ {808.47, 646.77},  /* RED PAD    */ {1080, 864},
+    },
+    { // FASTER
+    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {545.778, 436.6224},
+    /* BLUE PAD   */ {-345.6, -276.48}, /* BLUE ORB   */ {-242.568, -194.049},
+    /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {436.644, 349.272},
+    /* RED ORB    */ {795.02, 636.01},  /* RED PAD    */ {1080, 864},
+    },
+    { // FASTEST
+    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {545.778, 436.6224},
+    /* BLUE PAD   */ {-345.6, -276.48}, /* BLUE ORB   */ {-242.568, -194.049},
+    /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {436.644, 349.272},
+    /* RED ORB    */ {795.02, 636.01},  /* RED PAD    */ {1080, 864},
+    }
+};
+
+// the jump velocity a pad/orb gives, on spider/robot's own table when active
 static inline float jump_vel(Player *player, int jump_type) {
     if (player->spider && player->gamemode == GAMEMODE_PLAYER)
         return spider_jump_heights[state.speed][jump_type][player->mini];
+    if (player->robot && player->gamemode == GAMEMODE_PLAYER)
+        return robot_jump_heights[state.speed][jump_type][player->mini];
     return jump_heights_table[state.speed][jump_type][player->gamemode][player->mini];
 }
 #endif
@@ -508,6 +544,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 player->inverse_rotation = false;
                 player->left_ground = true;
                 player->jumped = true;
+                player->velocity_uncapped = true;
                 if (player->robot && player->gamemode == GAMEMODE_PLAYER) { player->robot_anim = ROBOT_ANIM_JUMP_START; player->robot_anim_t = 0; }
                 if (player->spider && player->gamemode == GAMEMODE_PLAYER) player->spider_anim = SPIDER_ANIM_FALL;
                 SET_ACTIVATED(obj, true);
@@ -673,6 +710,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 MotionTrail_ResumeStroke(trail);
                 if (player->gamemode == GAMEMODE_DART) MotionTrail_AddWavePoint(wave_trail);
                 player->vel_y = jump_vel(player, JUMP_RED_ORB);
+                player->velocity_uncapped = true;
                 player->ball_rotation_speed = -BALL_SLOW_ROTATION;
                 player->on_ground = false;
                 player->on_ceiling = false;
@@ -1099,13 +1137,18 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 state.ceiling_y = 999999;
 #ifdef __PSP__
                 bool to_robot = objects.id[obj] == ROBOT_PORTAL;
-                if (player->gamemode == GAMEMODE_PLAYER && player->robot != to_robot) {
+                if (player->gamemode == GAMEMODE_PLAYER && (player->robot != to_robot || player->spider)) {
+                    player->spider = false;
                     player->robot = to_robot;
                     player->robot_boost = 0;
                     player->snap_rotation = true;
+                    set_hitbox_size(player, GAMEMODE_PLAYER);
                     set_checkpoint_timer(0);
                 }
-                if (player->gamemode != GAMEMODE_PLAYER) player->robot_boost = 0;
+                if (player->gamemode != GAMEMODE_PLAYER) {
+                    player->robot_boost = 0;
+                    player->spider = false;
+                }
 #endif
                 if (player->gamemode != GAMEMODE_PLAYER) {
                     if (player->gamemode != GAMEMODE_PLAYER_BALL) {
@@ -1136,7 +1179,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
         case SPIDER_PORTAL:
             if (!GET_ACTIVATED(obj)) {
                 // as gd3ds-2.1: the spider's 270-unit tall field, centered on it
-                state.ground_y = fmaxf(0, ip1_ceilf((objects.y[obj] - ((270.f + 60.f) / 2.f)) / 30.f)) * 30;
+                state.ground_y = fmaxf(0, ip1_ceilf((trig2_orig_y(obj) - ((270.f + 60.f) / 2.f)) / 30.f)) * 30;
                 state.ceiling_y = state.ground_y + 270.f;
                 set_intended_ceiling();
 
@@ -1151,6 +1194,8 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                     player->inverse_rotation = false;
 
                     set_gamemode(player, GAMEMODE_PLAYER);
+                    player->robot = false;
+                    player->robot_boost = 0;
                     player->spider = true;
                     player->spider_anim = SPIDER_ANIM_RUN;
                     player->spider_anim_t = 0;
@@ -1190,7 +1235,11 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
 #endif
         case SHIP_PORTAL:
             if (!GET_ACTIVATED(obj)) {
+#ifdef __PSP__
+                state.ground_y = fmaxf(0, ip1_ceilf((trig2_orig_y(obj) - 180) / 30.f)) * 30;
+#else
                 state.ground_y = fmaxf(0, ip1_ceilf((objects.y[obj] - 180) / 30.f)) * 30;
+#endif
                 state.ceiling_y = state.ground_y + 300;
                 set_intended_ceiling();
 
@@ -1229,7 +1278,11 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
             break;
         case BALL_PORTAL: 
             if (!GET_ACTIVATED(obj)) {
+#ifdef __PSP__
+                state.ground_y = fmaxf(0, ip1_ceilf((trig2_orig_y(obj) - 150) / 30.f)) * 30;
+#else
                 state.ground_y = fmaxf(0, ip1_ceilf((objects.y[obj] - 150) / 30.f)) * 30;
+#endif
                 state.ceiling_y = state.ground_y + 240;
                 set_intended_ceiling();
 
@@ -1272,7 +1325,11 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
             break;
         case UFO_PORTAL:
             if (!GET_ACTIVATED(obj)) {
+#ifdef __PSP__
+                state.ground_y = fmaxf(0, ip1_ceilf((trig2_orig_y(obj) - 180) / 30.f)) * 30;
+#else
                 state.ground_y = fmaxf(0, ip1_ceilf((objects.y[obj] - 180) / 30.f)) * 30;
+#endif
                 state.ceiling_y = state.ground_y + 300;
                 set_intended_ceiling();
                 
@@ -1305,7 +1362,11 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
             break;
         case WAVE_PORTAL:
             if (!GET_ACTIVATED(obj)) {
+#ifdef __PSP__
+                state.ground_y = fmaxf(0, ip1_ceilf((trig2_orig_y(obj) - 180) / 30.f)) * 30;
+#else
                 state.ground_y = fmaxf(0, ip1_ceilf((objects.y[obj] - 180) / 30.f)) * 30;
+#endif
                 state.ceiling_y = state.ground_y + 300;
                 set_intended_ceiling();
 
@@ -1346,7 +1407,11 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 if (!state.dual){
                     player->ceiling_inv_time = CEILING_INVUL_TIME;
                     state.dual = true;
+#ifdef __PSP__
+                    state.dual_portal_y = trig2_orig_y(obj);
+#else
                     state.dual_portal_y = objects.y[obj];
+#endif
                     setup_dual();
                     if (state.current_player == 0) state.player2.x = state.old_player.x; // Sync them
                 }
@@ -1458,7 +1523,7 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 SET_ACTIVATED(obj, true);
                 trig2_item_take(obj);
 
-                if (!state.practice_mode) {
+                {
                     float key_scale = OBJ_SCALE(obj);
                     key_effect_spawn(objects.x[obj], objects.y[obj],
                                      game_objects[KEY_OBJ].texture,
@@ -1483,12 +1548,14 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
             break;
         case D_MODIFIERBLOCK:
             player->allow_dart_slide = true;
+            player->touch_d = 0.05f;
             break;
         case J_MODIFIERBLOCK:
             if (player->last_orb_pressed >= 0) player->holding_jump_cancelled = true;
             break;
         case H_MODIFIERBLOCK:
             player->allow_head_hit = true;
+            player->touch_h = 0.05f;
             break;
 
         // GD 2.1's collectables: a small coin / heart / potion / skull, taken
@@ -1575,11 +1642,16 @@ static bool sat_overlap(const Vec2D a[4], const Vec2D b[4]) {
 
 bool intersect(float x1, float y1, float w1, float h1, float angle1,
                     float x2, float y2, float w2, float h2, float angle2) {
-    // Tighter AABB check
-    float max_extent = fmaxf(w1, h1) + fmaxf(w2, h2);
     float dx = fabsf(x1 - x2);
     float dy = fabsf(y1 - y2);
-    
+
+    // Fast-path AABB when neither rectangle is rotated (strict < matches sat_overlap)
+    if (angle1 == 0.0f && angle2 == 0.0f) {
+        return dx < (w1 + w2) * 0.5f && dy < (h1 + h2) * 0.5f;
+    }
+
+    // Tighter broad-phase check (half-diagonal bound: sqrt(2)/2 ~= 0.7071)
+    float max_extent = (fmaxf(w1, h1) + fmaxf(w2, h2)) * 0.71f;
     if (dx > max_extent || dy > max_extent) {
         return false;
     }
@@ -1600,11 +1672,16 @@ bool intersect_rect_circle(float rx, float ry, float rw, float rh, float rangle,
     }
 
     // Transform circle center into rectangle's local space
-    float rad = -C3D_AngleFromDegrees(rangle); // negative for inverse rotation
-    float cos_a = cosf(rad), sin_a = sinf(rad);
-
-    float local_cx = cos_a * (cx - rx) - sin_a * (cy - ry) + rx;
-    float local_cy = sin_a * (cx - rx) + cos_a * (cy - ry) + ry;
+    float local_cx, local_cy;
+    if (rangle == 0.0f) {
+        local_cx = cx;
+        local_cy = cy;
+    } else {
+        float rad = -C3D_AngleFromDegrees(rangle); // negative for inverse rotation
+        float cos_a = cosf(rad), sin_a = sinf(rad);
+        local_cx = cos_a * (cx - rx) - sin_a * (cy - ry) + rx;
+        local_cy = sin_a * (cx - rx) + cos_a * (cy - ry) + ry;
+    }
 
     // Rectangle bounds
     float left   = rx - rw / 2.0f;
@@ -1696,6 +1773,23 @@ void handle_collision(Player *player, int obj, const ObjectHitbox *hitbox) {
                 } else {
                     // Not a brick, die
 #ifdef __PSP__
+                    // GD 2.1 D-block (wave slides on blocks) and H-block (cube hits head safely)
+                    {
+                        float rel = (objects.y[obj] - player->y) * (player->upside_down ? -1.f : 1.f);
+                        bool head = rel > 0.f;
+                        if (((player->allow_head_hit || player->touch_h > 0.f) && player->gamemode == GAMEMODE_PLAYER && head) ||
+                            ((player->allow_dart_slide || player->touch_d > 0.f) && player->gamemode == GAMEMODE_DART)) {
+                            if (head) {
+                                player->y = grav(player, obj_gravBottom(player, obj)) - grav(player, player->height / 2);
+                                if (player->vel_y > 0) player->vel_y = 0;
+                            } else {
+                                player->y = grav(player, obj_gravTop(player, obj)) + grav(player, player->height / 2);
+                                if (player->vel_y < 0) player->vel_y = 0;
+                                player->on_ground = true;
+                            }
+                            return;
+                        }
+                    }
                     {
                         extern bool psp_autoload_test;
                         static int last_logged = -1;
@@ -1746,7 +1840,12 @@ void handle_collision(Player *player, int obj, const ObjectHitbox *hitbox) {
             }
 
             // Check snap for player bottom
+#ifdef __PSP__
+            if (obj_gravTop(player, obj) - bottom <= clip && player->vel_y <= 0 &&
+                (player->gamemode != GAMEMODE_DART || player->allow_dart_slide || player->touch_d > 0.f)) {
+#else
             if (obj_gravTop(player, obj) - bottom <= clip && player->vel_y <= 0 && player->gamemode != GAMEMODE_DART) {
+#endif
                 player->y = grav(player, obj_gravTop(player, obj)) + grav(player, player->height / 2);
                 if (player->vel_y <= 0) player->vel_y = 0;
                 player->on_ground = true;
@@ -1767,7 +1866,11 @@ void handle_collision(Player *player, int obj, const ObjectHitbox *hitbox) {
                     player->snap_data.player_snap_diff = player->x - objects.x[obj];
                 }
             // Check snap for player top
+#ifdef __PSP__
+            } else if (player->gamemode != GAMEMODE_DART || player->allow_dart_slide || player->touch_d > 0.f) {
+#else
             } else if (player->gamemode != GAMEMODE_DART) {
+#endif
                 // Ufo can break breakable blocks from above, so dont use as a ceiling
                 if (player->gamemode == GAMEMODE_BIRD && objects.id[obj] == BREAKABLE_BLOCK) {
                     break;

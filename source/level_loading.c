@@ -15,6 +15,8 @@
 #include "particles/object_particles.h"
 #include "utils/json_config.h"
 #include "state.h"
+#include "save/saving.h"
+#include "menus/level_select.h"
 
 #include "utils/string_helpers.h"
 
@@ -816,6 +818,8 @@ GDValueType get_value_type_for_key(int key) {
         case 42: return GD_VAL_BOOL;   // detail_col_HSV_enabled
         case 43: return GD_VAL_HSV;    // main_col_HSV
         case 44: return GD_VAL_HSV;    // detail_col_HSV
+        case 64: return GD_VAL_BOOL;   // Don't Fade
+        case 67: return GD_VAL_BOOL;   // Don't Enter
 #endif
         default:
             return GD_VAL_INT; // Default fallback
@@ -827,7 +831,9 @@ int convert_object(int id) {
     switch (id) {
         case V2_0_LINE_TRIGGER:
             return LINE_TRIGGER;
-        // Saws
+#ifndef __PSP__
+        // Saws (2.1 colorable saws exist natively in objects_2p1_rows.inc on PSP;
+        // downgrading them to 1.9 COLOR_TYPE_BLACK broke colors and alpha=0 invisibility)
         case 1734:
             return 675;
         case 1735:
@@ -846,6 +852,7 @@ int convert_object(int id) {
             return 398;
         case 1710:
             return 399;
+#endif
 
         // User coin
         case 1329:
@@ -877,8 +884,8 @@ int convert_object(int id) {
         case 1339:
             return 666;
 
-        // Ground spikes
-
+#ifndef __PSP__
+        // Ground spikes & fake spikes (2.1 colorable versions exist natively in objects_2p1_rows.inc on PSP)
         case 1715:
             return 9;
 
@@ -928,6 +935,7 @@ int convert_object(int id) {
             return 199;
         case 1892:
             return 393;
+#endif
 
         // Default slabs
         case 1903:
@@ -1060,6 +1068,12 @@ void fill_object_data(int object, int key, GDValueType type, GDValue val) {
             break;
         case 44: // detail_col_HSV
             if (type == GD_VAL_HSV) { ensure_hsv_arrays(); if (objects.detail_col_HSV) objects.detail_col_HSV[object] = val.hsv; }
+            break;
+        case 64: // Don't Fade
+            if (type == GD_VAL_BOOL && val.b && objects.obj_flags) objects.obj_flags[object] |= OBJ_FLAG_DONT_FADE;
+            break;
+        case 67: // Don't Enter
+            if (type == GD_VAL_BOOL && val.b && objects.obj_flags) objects.obj_flags[object] |= OBJ_FLAG_DONT_ENTER;
             break;
 #endif
     }
@@ -1357,6 +1371,9 @@ void free_arrays() {
     if (objects.flippedH)           { free(objects.flippedH);           objects.flippedH = NULL; }
     if (objects.flippedV)           { free(objects.flippedV);           objects.flippedV = NULL; }
     if (objects.toggled)            { free(objects.toggled);            objects.toggled = NULL; }
+#ifdef __PSP__
+    if (objects.obj_flags)          { free(objects.obj_flags);          objects.obj_flags = NULL; }
+#endif
     if (objects.activated)          { free(objects.activated);          objects.activated = NULL; }
     if (objects.collided)           { free(objects.collided);           objects.collided = NULL; }
 }
@@ -1454,6 +1471,10 @@ bool init_arrays(int count) {
     
     objects.collided = malloc(sizeof(u8) * count);
     if (!objects.collided) return false;
+#ifdef __PSP__
+    objects.obj_flags = calloc(count, sizeof(u8));
+    if (!objects.obj_flags) return false;
+#endif
 
     // Initialize the values
     memset(objects.random,             0, sizeof(int) * count);
@@ -1577,12 +1598,19 @@ int parse_string(const char *levelString) {
         bool gmd_ldm = false;
         char *ldm_data = get_metadata_value(levelString, "kA15");
         if (ldm_data) { gmd_ldm = atoi(ldm_data) != 0; free(ldm_data); }
-        bool auto_ldm = (objects.count > 35000);
-        level_info.force_low_detail = gmd_ldm || auto_ldm;
+        // gd3ds-2.1: the player chooses LDM per level (the level options'
+        // checkbox; here the pause menu's Performance toggle writes it). An
+        // explicit choice wins; only a level without one gets the heuristic
+        const LevelData *ld = state.custom_level ? &level_data : &main_level_data[curr_level_id];
+        bool force;
+        if (ld->ldm_set > 0) force = true;
+        else if (ld->ldm_set < 0) force = false;
+        else force = gmd_ldm || (objects.count > 35000);
+        level_info.force_low_detail = force;
         if (level_info.force_low_detail) {
             if (!ldm_overridden) { ldm_saved = settingsState.lowDetailMode; ldm_overridden = true; }
             settingsState.lowDetailMode = true;
-            output_log("LDM forced (gmd=%d auto=%d objects=%d)\n", gmd_ldm, auto_ldm, objects.count);
+            output_log("LDM forced (gmd=%d choice=%d objects=%d)\n", gmd_ldm, ld->ldm_set, objects.count);
         }
     }
 

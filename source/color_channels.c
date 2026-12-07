@@ -401,7 +401,13 @@ void run_trigger(int obj) {
 #endif
             return;
     }
+#ifdef __PSP__
+    // Level triggers are global (not per-player): using SET_ACTIVATED depended on
+    // state.current_player (0 vs 1), so triggers near dual/single portals fired twice!
+    objects.activated[obj] = 1;
+#else
     SET_ACTIVATED(obj, true);
+#endif
 }
 
 int compare_triggers(const void *a, const void *b) {
@@ -423,6 +429,12 @@ int compare_triggers(const void *a, const void *b) {
 
 int triggers_buffer[TRIGGER_BUFFER_SIZE];
 int trigger_count;
+
+#ifdef __PSP__
+float frame_p1_minx, frame_p1_maxx, frame_p1_miny, frame_p1_maxy;
+float frame_p2_minx, frame_p2_maxx, frame_p2_miny, frame_p2_maxy;
+bool frame_p1_swept, frame_p2_swept;
+#endif
 
 // run_trigger() only does something for these: the touch-triggered ones, the
 // 2.0 triggers (trig_of), the 1.9 fades and the trail switches. Everything
@@ -469,7 +481,7 @@ void handle_triggers() {
     trigger_count = 0;
     int cam_sx = (int)((state.player.x) / SECTION_SIZE);
     
-    for (int sx = -1; sx < 1; sx++) {
+    for (int sx = -1; sx <= 1; sx++) {
         for (int sy = -(400 / SECTION_SIZE); sy <= MAX_LEVEL_HEIGHT / SECTION_SIZE; sy++) {
             int sec_x = cam_sx + sx;
             int sec_y = sy;
@@ -488,6 +500,49 @@ void handle_triggers() {
                 if (objects.toggled[obj] || trig2_spawn_only(obj)) continue;
 #endif
 
+#ifdef __PSP__
+                if (!objects.activated[obj]) {
+                    if (objects.touch_triggered[obj]) {
+                        // +2px margin so a 30x30 touch trigger placed inside a solid block
+                        // still triggers when the cube lands flush on top (y_bottom == y_top)
+                        float tw = 30.f * OBJ_SCALE(obj) + 2.f;
+                        float p1_minx = frame_p1_swept ? frame_p1_minx : state.player.x;
+                        float p1_maxx = frame_p1_swept ? frame_p1_maxx : state.player.x;
+                        float p1_miny = frame_p1_swept ? frame_p1_miny : state.player.y;
+                        float p1_maxy = frame_p1_swept ? frame_p1_maxy : state.player.y;
+                        float p1_cx = (p1_minx + p1_maxx) * 0.5f;
+                        float p1_cy = (p1_miny + p1_maxy) * 0.5f;
+                        float p1_w = state.player.width + (p1_maxx - p1_minx);
+                        float p1_h = state.player.height + (p1_maxy - p1_miny);
+                        bool hit_p1 = intersect(
+                            p1_cx, p1_cy, p1_w, p1_h, 0,
+                            objects.x[obj], objects.y[obj], tw, tw, objects.rotation[obj]
+                        );
+                        bool hit_p2 = false;
+                        if (!hit_p1 && (state.dual || frame_p2_swept)) {
+                            float p2_minx = frame_p2_swept ? frame_p2_minx : state.player2.x;
+                            float p2_maxx = frame_p2_swept ? frame_p2_maxx : state.player2.x;
+                            float p2_miny = frame_p2_swept ? frame_p2_miny : state.player2.y;
+                            float p2_maxy = frame_p2_swept ? frame_p2_maxy : state.player2.y;
+                            float p2_cx = (p2_minx + p2_maxx) * 0.5f;
+                            float p2_cy = (p2_miny + p2_maxy) * 0.5f;
+                            float p2_w = state.player2.width + (p2_maxx - p2_minx);
+                            float p2_h = state.player2.height + (p2_maxy - p2_miny);
+                            hit_p2 = intersect(
+                                p2_cx, p2_cy, p2_w, p2_h, 0,
+                                objects.x[obj], objects.y[obj], tw, tw, objects.rotation[obj]
+                            );
+                        }
+                        if (hit_p1 || hit_p2) {
+                            run_trigger(obj);
+                        }
+                    } else if (objects.x[obj] < state.player.x) {
+                        if (trigger_count < TRIGGER_BUFFER_SIZE) {
+                            triggers_buffer[trigger_count++] = obj;
+                        }
+                    }
+                }
+#else
                 if (!GET_ACTIVATED(obj)) {
                     if (objects.touch_triggered[obj]) {
                         // Try p1
@@ -510,6 +565,7 @@ void handle_triggers() {
                         }
                     }
                 }
+#endif
             }
         }
     }

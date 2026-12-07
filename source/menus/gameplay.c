@@ -44,6 +44,7 @@ static UILabel *level_name;
 
 static UIProgressBar *normal_progress;
 static UILabel *normal_progress_val;
+static bool ldm_at_pause;
 static UIProgressBar *practice_progress;
 static UILabel *practice_progress_val;
 
@@ -181,6 +182,7 @@ static void restart_level() {
 }
 
 void open_settings() {
+    ldm_at_pause = settingsState.lowDetailMode; // gd3ds-2.1's per-level LDM: taken when the menu opens
     in_settings = true;
     settings_init();
 }
@@ -434,9 +436,19 @@ int gameplay_screen_bot_loop() {
     ui_screen_draw(&default_screen);
 
     if (in_settings) {
+        // gd3ds-2.1's per-level LDM: the Performance toggle of a level's
+        // pause menu is saved as that level's choice, so the next run of the
+        // level (and only it) starts with it. ldm_at_open was taken when the
+        // menu opened, not here: by the exit frame the toggle already wrote
         int returned = settings_loop();
         if (returned) {
             in_settings = false;
+            if (settingsState.lowDetailMode != ldm_at_pause) {
+                LevelData *ld = state.custom_level ? &level_data : &main_level_data[curr_level_id];
+                ld->ldm_set = settingsState.lowDetailMode ? 1 : -1;
+                if (state.custom_level) save_level_progress();
+                else save_main_level_progress(curr_level_id);
+            }
         }
     }
 

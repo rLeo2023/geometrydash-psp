@@ -36,9 +36,9 @@ checkpoint) puts everything where it was. How these behave follows OpenGD
 #include "graphics.h" // TEXT_OBJECT
 
 #define MAX_GROUP   1000
-#define MAX_MOVES   128
-#define MAX_SPAWNS  64
-#define MAX_PULSES  64
+#define MAX_MOVES   256
+#define MAX_SPAWNS  128
+#define MAX_PULSES  128
 
 #define TRIG_MOVE   901
 #define TRIG_PULSE  1006
@@ -52,8 +52,17 @@ checkpoint) puts everything where it was. How these behave follows OpenGD
 #define COUNTER_LABEL       1615   // the counter text (drawn by graphics.c)
 #define TRIG_STOP           1616   // stops a group's moves and rotations
 #define TRIG_ANIMATE        1585   // plays one of a monster's animations
+#define TRIG_FOLLOW         1347   // a group follows another group's x/y
+#define TRIG_FOLLOW_PY      1814   // a group follows the player's y
+#define TRIG_TOUCH          1595   // toggles a group on jump press/release
+#define TRIG_ON_DEATH       1812   // toggles a group when player dies
+#define TRIG_HIDE_PLAYER    1612   // hides the player
+#define TRIG_SHOW_PLAYER    1613   // shows the player
+#define TRIG_COLLISION      1815   // triggers group when two collision blocks touch/exit
+#define COLLISION_BLOCK     1816   // collision block (moves with groups, invisible)
+#define TRIG_PICKUP         1817   // adds/subtracts to an item counter directly
 
-#define MAX_ITEM_COUNTS 32
+#define MAX_ITEM_COUNTS 64
 typedef struct { int id, value; } ItemCount;
 static ItemCount item_counts[MAX_ITEM_COUNTS];
 static int item_count_n;
@@ -94,16 +103,7 @@ static void ensure_pickup_arrays(int n) {
     for (int i = 0; pickup_item && i < cap; i++) pickup_item[i] = -1;
 }
 static void count_watch_check(int item, int value);
-
-// a collectable was taken: count its item (a sub-count takes one away)
-void trig2_item_take(int obj) {
-    if (!pickup_item || obj < 0 || pickup_item[obj] < 0) return;
-    if (pickup_flag && !pickup_flag[obj]) return;   // not a collectable
-    int item = pickup_item[obj];
-    item_count_add(item, pickup_sub[obj] ? -1 : 1);
-    // the count triggers watching it: one that gets to its target fires
-    count_watch_check(item, get_item_count(item));
-}
+// trig2_item_take defined below after toggle_group_ex
 
 // a GD 2.1 counter label's text: its item's count, as a string
 const char *item_count_text(int item_id) {
@@ -127,6 +127,12 @@ typedef struct {
     bool s_add, v_add;   // 49's 4th and 5th
     float dx, dy;        // 28, 29
     float rate;          // 85
+    // follow (1347): the group it follows (71) and how much of its x/y it
+    // takes (72, 73); follow player y (1814): speed (90), delay (91),
+    // offset (92) and max speed (105)
+    u16 follow_group;
+    float x_mod, y_mod;
+    float follow_speed, follow_delay, follow_offset, follow_max_speed;
     float opacity;       // 35
     float fade_in, hold, fade_out; // 45, 46, 47
     float spawn_delay;   // 63
@@ -144,6 +150,16 @@ typedef struct {
     float rotate_deg;    // 68 + 69*360
     bool rotate_lock;    // 70/lock object rotation
     int anim;            // 76: an animate trigger's animation
+    // touch trigger (1595)
+    bool touch_hold;     // 81
+    u8 touch_mode;       // 82: 0 toggle, 1 enable, 2 disable
+    bool touch_dual;     // 89
+    // collision trigger (1815)
+    int coll_block_b;    // 95
+    bool coll_on_exit;   // 93
+    // move-to-target (901 with key 100=1, key 71=target pos group, key 101=mode)
+    bool move_target;    // 100
+    u8 move_target_mode; // 101: 0 both, 1 X only, 2 Y only
 } Trig;
 
 typedef struct {
@@ -161,6 +177,8 @@ typedef struct {
     bool lock_x, lock_y;
     u16 group;
     float dx, dy, dur, t, done_x, done_y, rate;
+    int source_obj;
+    bool from_checkpoint;
 } Move;
 
 typedef struct {
@@ -180,7 +198,7 @@ typedef struct {
     float fade_in, hold, fade_out, t;
 } Pulse;
 
-#define MAX_ROTATES 64
+#define MAX_ROTATES 128
 typedef struct {
     bool active;
     u16 group;
@@ -204,6 +222,63 @@ typedef struct {
     bool activate;
 } CountWatch;
 
+#define MAX_FOLLOWS 64
+typedef struct {
+    bool active;
+    u16 target;          // the group that follows
+    u16 follow_group;    // the followed group (key 71)
+    int ref_obj;         // the followed group's first object (for rotation deltas)
+    float x_mod, y_mod;
+    float seconds, t_run;
+    float last_x, last_y;
+} Follow;
+
+typedef struct {
+    bool active;
+    u16 target;
+    float speed;         // 1 when the level did not set it
+    float delay;
+    float offset;
+    float max_speed;     // 0: no cap
+    float group_y;       // where the group's follow point is
+    float seconds, t_run;
+} FollowPy;
+
+#define MAX_TOUCHES   64
+typedef struct {
+    bool active;
+    u16 group;
+    int source_obj;
+    bool hold_mode;
+    u8 toggle_mode;
+    bool dual_mode;
+    bool held;
+    bool applied;
+} TouchWatch;
+
+#define MAX_ON_DEATHS 32
+typedef struct {
+    bool active;
+    u16 group;
+    bool activate;
+} OnDeathWatch;
+
+#define MAX_COLLS 64
+typedef struct {
+    bool active;
+    u16 group;
+    int block_a, block_b;
+    bool activate;
+    bool on_exit;
+    bool colliding;
+} CollisionWatch;
+
+typedef struct {
+    int obj;
+    int block_id;
+    bool dynamic;
+} CollBlock;
+
 typedef struct {
     int max_group;      // the level's highest
     float clock;        // seconds since the level started
@@ -215,9 +290,162 @@ typedef struct {
     Rotate rotates[MAX_ROTATES];
     int npulses;        // active pulses are kept contiguous in activation order
     float player_x, player_y; // last frame's, for the moves that follow it
+    Follow follows[MAX_FOLLOWS];
+    FollowPy follow_pys[MAX_FOLLOWS];
+    TouchWatch touches[MAX_TOUCHES];
+    OnDeathWatch on_deaths[MAX_ON_DEATHS];
+    CollisionWatch colls[MAX_COLLS];
+    bool player_hidden;
+    bool old_hold;
+    bool was_dead;
 } State;
 
+// gd3ds-2.1's follow triggers, same semantics as its buffers
+static void move_group(int g, float dx, float dy); // defined below
 static State st;
+static int nobjs;
+static int *og_start;
+static u8 *og_count;
+static u16 *og_data;
+
+#define PY_SAMPLES 200       // gd3ds's history: 200 x 0.01 s = 2 s
+#define PY_INTERVAL 0.01f
+static float py_hist[PY_SAMPLES];
+static int py_idx;           // free-running sample counter
+static float py_acc;
+
+static int gm_start[MAX_GROUP + 1];
+static int *gm_data;
+static float *rot_dx, *rot_dy, *rot_ang, *orig_rot;
+static bool has_rotations;
+static bool is_trigger_obj(int obj);
+
+static int group_first_obj(int g) {
+    if (g <= 0 || g >= MAX_GROUP || !gm_data) return -1;
+    for (int i = gm_start[g]; i < gm_start[g + 1]; i++) {
+        int o = gm_data[i];
+        if (!is_trigger_obj(o)) return o;
+    }
+    return (gm_start[g] < gm_start[g + 1]) ? gm_data[gm_start[g]] : -1;
+}
+
+static void py_seed(void) {
+    for (int i = 0; i < PY_SAMPLES; i++) py_hist[i] = state.player.y;
+    py_idx = 0;
+    py_acc = 0.f;
+}
+
+// the player's y as it was time_ago seconds ago (gd3ds's playerFollowYOld)
+static float player_follow_y_old(float time_ago) {
+    if (time_ago <= 0.f) return state.player.y;
+    int k = (int)(time_ago / PY_INTERVAL);
+    if (k > PY_SAMPLES - 1) k = PY_SAMPLES - 1;
+    int i = (py_idx - k) % PY_SAMPLES;
+    if (i < 0) i += PY_SAMPLES;
+    return py_hist[i];
+}
+
+static void py_sample(float dt) {
+    py_acc += dt;
+    while (py_acc >= PY_INTERVAL) {
+        py_acc -= PY_INTERVAL;
+        py_idx++;
+        py_hist[py_idx % PY_SAMPLES] = state.player.y;
+    }
+}
+
+// gd3ds's uploadToFollowBuffer / uploadToFollowPlayerYBuffer
+static void follow_start(const Trig *t, int obj, bool player_y) {
+    int slot = -1;
+    if (player_y) {
+        for (int i = 0; i < MAX_FOLLOWS; i++) if (!st.follow_pys[i].active) { slot = i; break; }
+        if (slot < 0) return;
+        int ref = group_first_obj(t->target);
+        if (ref < 0) return;
+        // psp_log("FOLLOWPY obj %d group %d speed %.2f delay %.2f off %.2f max %.2f\n",
+        //         obj, t->target, t->follow_speed, t->follow_delay, t->follow_offset, t->follow_max_speed);
+        st.follow_pys[slot] = (FollowPy){
+            .active = true, .target = t->target,
+            .speed = t->follow_speed > 0.f ? t->follow_speed : 1.f,
+            .delay = t->follow_delay, .offset = t->follow_offset,
+            .max_speed = t->follow_max_speed,
+            .group_y = objects.y[ref],
+            .seconds = objects.trig_duration[obj],
+            .t_run = 0.f,
+        };
+    } else {
+        // gd3ds: no duration, or following itself, does nothing
+        if (objects.trig_duration[obj] <= 0.f) return;
+        if (t->target == t->follow_group) return;
+        for (int i = 0; i < MAX_FOLLOWS; i++) if (!st.follows[i].active) { slot = i; break; }
+        if (slot < 0) return;
+        int ref = group_first_obj(t->follow_group);
+        if (ref < 0 || group_first_obj(t->target) < 0) return;
+        // psp_log("FOLLOW obj %d group %d -> follow %d xmod %.2f ymod %.2f dur %.2f\n",
+        //         obj, t->target, t->follow_group, t->x_mod, t->y_mod, objects.trig_duration[obj]);
+        float fx = st.groups[t->follow_group].dx + (has_rotations && rot_dx ? rot_dx[ref] : 0.f);
+        float fy = st.groups[t->follow_group].dy + (has_rotations && rot_dy ? rot_dy[ref] : 0.f);
+        st.follows[slot] = (Follow){
+            .active = true, .target = t->target, .follow_group = t->follow_group, .ref_obj = ref,
+            .x_mod = t->x_mod, .y_mod = t->y_mod,
+            .seconds = objects.trig_duration[obj],
+            .t_run = 0.f,
+            .last_x = fx, .last_y = fy,
+        };
+    }
+}
+
+static void run_follows(float dt) {
+    // gd3ds steps the follow triggers inside its step triggers, which a dead
+    // player never reaches
+    if (state.dead) return;
+    for (int i = 0; i < MAX_FOLLOWS; i++) {
+        FollowPy *b = &st.follow_pys[i];
+        if (!b->active) continue;
+        int g = b->target;
+        if (g <= 0 || g >= MAX_GROUP || !gm_data) { b->active = false; continue; }
+        float target = player_follow_y_old(b->delay) + b->offset;
+        // GD 2.1: speed slider goes 0..2 where >= 1 snaps to target; move each object
+        // in the group toward target so portals placed at different Ys (e.g. Future Funk 75%
+        // group 720 at Y=1065/1005/1155/1170) all track player.y instead of keeping a fixed offset
+        float sp = b->speed > 1.f ? 1.f : b->speed;
+        float cap = b->max_speed > 0.f ? b->max_speed * dt : 0.f;
+        for (int k = gm_start[g]; k < gm_start[g + 1]; k++) {
+            int o = gm_data[k];
+            if (is_trigger_obj(o)) continue;
+            float d = (target - objects.y[o]) * sp;
+            if (cap > 0.f) {
+                if (d > cap) d = cap;
+                else if (d < -cap) d = -cap;
+            }
+            if (d != 0.f) {
+                float ox = objects.x[o], oy = objects.y[o];
+                objects.y[o] += d;
+                move_object_section(o, ox, oy);
+            }
+        }
+        b->t_run += dt;
+        if (b->seconds > 0.f && b->t_run >= b->seconds) b->active = false;
+    }
+    for (int i = 0; i < MAX_FOLLOWS; i++) {
+        Follow *b = &st.follows[i];
+        if (!b->active) continue;
+        int ref = b->ref_obj;
+        if (ref < 0 || ref >= nobjs || b->follow_group == 0 || b->follow_group >= MAX_GROUP) { b->active = false; continue; }
+        // Track follow_group's own offset (+ rotation of ref), NOT objects.x[ref]:
+        // if ref also belongs to a shared lock_x group (e.g. Future Funk 62% group 637
+        // shared by 638/639 and 641/642), measuring objects.x[ref] double-counts lock_x!
+        float cur_x = st.groups[b->follow_group].dx + (has_rotations && rot_dx ? rot_dx[ref] : 0.f);
+        float cur_y = st.groups[b->follow_group].dy + (has_rotations && rot_dy ? rot_dy[ref] : 0.f);
+        float ddx = (cur_x - b->last_x) * b->x_mod;
+        float ddy = (cur_y - b->last_y) * b->y_mod;
+        b->last_x = cur_x;
+        b->last_y = cur_y;
+        if (ddx != 0.f || ddy != 0.f) move_group(b->target, ddx, ddy);
+        b->t_run += dt;
+        if (b->seconds > 0.f && b->t_run >= b->seconds) b->active = false;
+    }
+}
 
 float *trig2_obj_scale;
 
@@ -228,21 +456,17 @@ static int *trig_of;            // object -> trigs[] or -1
 // every object for them costs a whole level's worth of reads each time
 static int *count_objs;
 static int count_n, count_cap;
-static int nobjs;
+static CollBlock *coll_blocks;
+static int coll_block_n, coll_block_cap;
+// custom rotation speed (key 97) / disable rotation (key 98)
+static float *custom_rot_speed;
+static u8 *custom_rot_flags; // bit 0: has custom speed (97), bit 1: disable rot (98)
 
-// the groups each object is in, and the objects of each group
-static int *og_start;
-static u8 *og_count;
-static u16 *og_data;
+// the groups each object is in, and the objects of each group (declared above)
 static int og_len, og_cap;
-static int gm_start[MAX_GROUP + 1];
-static int *gm_data;
 static float *orig_x, *orig_y;  // where the level put them (grouped objects)
-// GD's rotate trigger moves and turns objects; the offsets are kept per object
-// (like the groups' own) instead of baked into orig_x/orig_y, or restoring a
-// checkpoint snapped the rotated part back to where the level put it
-static float *rot_dx, *rot_dy, *rot_ang, *orig_rot;
-static bool has_rotations;
+// GD's rotate trigger moves and turns objects; rot_dx/rot_dy/rot_ang/orig_rot/has_rotations
+// declared above so run_follows() can see rotation deltas too.
 
 // channels a pulse changed this frame, and their own colors
 static int pulsed[MAX_PULSES];
@@ -268,7 +492,9 @@ static void ensure_arrays(void) {
 static bool is_v2_trigger(int id) {
     return id == TRIG_MOVE || id == TRIG_PULSE || id == TRIG_ALPHA || id == TRIG_TOGGLE || id == TRIG_SPAWN
         || id == TRIG_COUNT || id == TRIG_INSTANT_COUNT || id == TRIG_ROTATE
-        || id == TRIG_STOP || id == TRIG_ANIMATE;
+        || id == TRIG_STOP || id == TRIG_ANIMATE || id == TRIG_FOLLOW || id == TRIG_FOLLOW_PY
+        || id == TRIG_TOUCH || id == TRIG_ON_DEATH || id == TRIG_HIDE_PLAYER || id == TRIG_SHOW_PLAYER
+        || id == TRIG_COLLISION || id == TRIG_PICKUP;
 }
 
 // color triggers: run by color_channels.c, their 2.0 opacity and copy from here
@@ -282,8 +508,13 @@ static bool is_color_trigger(int id) {
     return false;
 }
 
+static bool is_collectable_obj(int id) {
+    return id == KEY_OBJ || id == SMALL_COIN || id == HEART_COLLECTABLE
+        || id == POTION_COLLECTABLE || id == SKULL_COLLECTABLE;
+}
+
 static bool has_params(int id) {
-    return is_v2_trigger(id) || is_color_trigger(id) || id == 1594 /* TOGGLE_ORB */;
+    return is_v2_trigger(id) || is_color_trigger(id) || id == 1594 /* TOGGLE_ORB */ || is_collectable_obj(id);
 }
 
 static Trig *new_trig(int obj) {
@@ -343,7 +574,22 @@ void trig2_parse_object(int obj, char **tokens, int count) {
             if (pickup_item) {
                 if (key == 80) pickup_item[obj] = atoi(v);
                 else if (key == 78) { if (atoi(v)) pickup_sub[obj] = 1; }
+                else if (key == 79) { if (atoi(v) == 1) pickup_flag[obj] = 1; }
                 else if (atoi(v)) pickup_flag[obj] = 1;
+            }
+        }
+        if (key == 97 || key == 98) {
+            if (!custom_rot_flags) {
+                custom_rot_speed = calloc(nobjs, sizeof(float));
+                custom_rot_flags = calloc(nobjs, sizeof(u8));
+            }
+            if (custom_rot_flags && custom_rot_speed) {
+                if (key == 97) {
+                    custom_rot_speed[obj] = atof(v);
+                    custom_rot_flags[obj] |= 1;
+                } else if (atoi(v) != 0) {
+                    custom_rot_flags[obj] |= 2;
+                }
             }
         }
         if (key == 32 && trig2_obj_scale) {
@@ -367,6 +613,22 @@ void trig2_parse_object(int obj, char **tokens, int count) {
                 objects.height[obj] *= sc;
             }
         }
+    }
+
+    if (id == COLLISION_BLOCK) {
+        int bid = 0;
+        bool dyn = false;
+        for (int i = 0; i + 1 < count; i += 2) {
+            int k = atoi(tokens[i]);
+            if (k == 80) bid = atoi(tokens[i + 1]);
+            else if (k == 94) dyn = atoi(tokens[i + 1]) != 0;
+        }
+        if (coll_block_n == coll_block_cap) {
+            coll_block_cap = coll_block_cap ? coll_block_cap * 2 : 32;
+            coll_blocks = realloc(coll_blocks, sizeof(CollBlock) * coll_block_cap);
+        }
+        if (coll_blocks) coll_blocks[coll_block_n++] = (CollBlock){ obj, bid, dyn };
+        return;
     }
 
     if (id == TRIG_ROTATE) has_rotations = true;
@@ -411,12 +673,32 @@ void trig2_parse_object(int obj, char **tokens, int count) {
             case 76: t->anim = atoi(v); break;
             case 77: t->target_count = atoi(v); break;
             case 88: t->count_mode = (u8)atoi(v); break;
+            case 81: t->touch_hold = atoi(v) != 0; break;
+            case 82: t->touch_mode = (u8)atoi(v); break;
+            case 89: t->touch_dual = atoi(v) != 0; break;
+            case 93: t->coll_on_exit = atoi(v) != 0; break;
+            case 95: t->coll_block_b = atoi(v); break;
+            case 100: t->move_target = atoi(v) != 0; break;
+            case 101: t->move_target_mode = (u8)atoi(v); break;
             case 104: t->count_multi = atoi(v) != 0; break;
             // rotate trigger
             case 68: t->rotate_deg = atof(v); break;
             case 69: t->rotate_deg += (float)atoi(v) * 360.f; break; // times360
             case 70: t->rotate_lock = atoi(v) != 0; break; // lock object rotation
-            case 71: t->center_group = (u16)atoi(v); break;
+            case 71:
+                // the rotate's center group and the follow's target group
+                // share key 71; which one it is depends on the trigger
+                if (objects.id[obj] == TRIG_FOLLOW) t->follow_group = (u16)atoi(v);
+                else t->center_group = (u16)atoi(v);
+                break;
+            // follow (1347)
+            case 72: if (objects.id[obj] == TRIG_FOLLOW) t->x_mod = atof(v); break;
+            case 73: if (objects.id[obj] == TRIG_FOLLOW) t->y_mod = atof(v); break;
+            // follow player y (1814)
+            case 90: if (objects.id[obj] == TRIG_FOLLOW_PY) t->follow_speed = atof(v); break;
+            case 91: if (objects.id[obj] == TRIG_FOLLOW_PY) t->follow_delay = atof(v); break;
+            case 92: if (objects.id[obj] == TRIG_FOLLOW_PY) t->follow_offset = atof(v); break;
+            case 105: if (objects.id[obj] == TRIG_FOLLOW_PY) t->follow_max_speed = atof(v); break;
             case 49: {
                 // "hue a saturation a value a s_add a v_add"
                 float f[5] = { 0, 1, 1, 0, 0 };
@@ -486,6 +768,9 @@ void trig2_level_loaded(void) {
 void trig2_free(void) {
     free(trigs); trigs = NULL; ntrigs = trigs_cap = 0;
     free(count_objs); count_objs = NULL; count_n = count_cap = 0;
+    free(coll_blocks); coll_blocks = NULL; coll_block_n = coll_block_cap = 0;
+    free(custom_rot_speed); custom_rot_speed = NULL;
+    free(custom_rot_flags); custom_rot_flags = NULL;
     free(trig_of); trig_of = NULL;
     free(og_start); og_start = NULL;
     free(og_count); og_count = NULL;
@@ -510,11 +795,14 @@ bool trig2_is_trigger(int obj);
 bool trig2_spawn_only(int obj);
 static bool is_trigger_obj(int obj) {
     int id = objects.id[obj];
+    // Touch-triggered triggers (key 11=1) move and rotate with their groups
+    // (e.g. Future Funk 0-4% pulse triggers attached to moving platforms).
+    if (objects.touch_triggered && objects.touch_triggered[obj]) return false;
     // (a text and a counter label have no sprite either, but they move:
     // graphics.c draws them. Without the label here, Fingerdash's counter
     // stayed up where the level put it while the "/ 10" beside it dropped
     // with the group, so it was drawn above the screen and never showed)
-    if (id == TEXT_OBJECT || id == COUNTER_LABEL) return false;
+    if (id == TEXT_OBJECT || id == COUNTER_LABEL || id == 1594 /* TOGGLE_ORB */ || is_collectable_obj(id) || id == COLLISION_BLOCK) return false;
     // Skip only real triggers (by ID/type), not visual objects that happen
     // to have no base texture (e.g. 2.1 gradient objects).
     return is_color_trigger(id) || trig2_spawn_only(obj) || has_params(id) || trig2_is_trigger(obj);
@@ -559,6 +847,7 @@ void trig2_reset(void) {
     st.player_x = state.player.x;
     st.player_y = state.player.y;
     npulsed = 0;
+    py_seed();
     group_pulses = 0;
     item_counts_reset();
     if (trigs) for (int i = 0; i < ntrigs; i++) trigs[i].count_prev_set = false;
@@ -595,7 +884,9 @@ static void rotate_group(int g, int center, float ddeg, bool lock_rotation) {
     if (!ddeg || g <= 0 || g >= MAX_GROUP || !gm_data || !has_rotations) return;
     bool has_center = false;
     float cx = 0, cy = 0;
-    if (center > 0 && center < MAX_GROUP) {
+    // When center == g (e.g. Future Funk 16% groups 198/199), rotate each object
+    // around its own center in place rather than orbiting around the first object.
+    if (center > 0 && center < MAX_GROUP && center != g) {
         for (int i = gm_start[center]; i < gm_start[center + 1]; i++) {
             int o = gm_data[i];
             if (is_trigger_obj(o)) continue;
@@ -663,11 +954,47 @@ static void toggle_group(int g, bool on) {
 }
 
 void trig2_toggle_group(int g, bool on) {
-    toggle_group(g, on);
+    toggle_group_ex(g, on, true);
 }
 
 void trig2_spawn_group(int g) {
     run_spawn(g);
+}
+
+// a collectable was taken: count its item (a sub-count takes one away),
+// or toggle/spawn its target group (keys/collectables in toggle mode: keys 51 & 56)
+void trig2_item_take(int obj) {
+    if (obj < 0 || obj >= nobjs) return;
+    if (pickup_item && pickup_item[obj] >= 0 && (!pickup_flag || pickup_flag[obj])) {
+        int item = pickup_item[obj];
+        item_count_add(item, pickup_sub[obj] ? -1 : 1);
+        // the count triggers watching it: one that gets to its target fires
+        count_watch_check(item, get_item_count(item));
+    }
+    if (trig_of && trig_of[obj] >= 0) {
+        Trig *t = &trigs[trig_of[obj]];
+        if (t->target > 0 && t->target < MAX_GROUP) {
+            toggle_group_ex(t->target, t->activate, true);
+        }
+    }
+}
+
+float trig2_orig_y(int obj) {
+    if (orig_y && obj >= 0 && obj < nobjs) return orig_y[obj];
+    return (obj >= 0 && obj < objects.count) ? objects.y[obj] : 0.f;
+}
+
+bool trig2_rot_override(int obj, float *speed_out) {
+    if (!custom_rot_flags || obj < 0 || obj >= nobjs || !custom_rot_flags[obj]) return false;
+    if (custom_rot_flags[obj] & 2) {
+        if (speed_out) *speed_out = 0.f;
+        return true;
+    }
+    if (custom_rot_flags[obj] & 1) {
+        if (speed_out) *speed_out = custom_rot_speed[obj];
+        return true;
+    }
+    return false;
 }
 
 bool trig2_get_toggle(int obj, int *group, bool *activate, bool *spawn_only_flag) {
@@ -769,15 +1096,34 @@ bool trig2_run(int obj) {
 
     switch (objects.id[obj]) {
         case TRIG_MOVE:
+            // reuse active move restored from checkpoint so lock_x/lock_y never doubles
+            for (i = 0; i < MAX_MOVES; i++) {
+                if (st.moves[i].active && st.moves[i].source_obj == obj && st.moves[i].from_checkpoint) {
+                    st.moves[i].from_checkpoint = false;
+                    return true;
+                }
+            }
             for (i = 0; i < MAX_MOVES && st.moves[i].active; i++);
             if (i == MAX_MOVES) return true;
-            if (objects.trig_duration[obj] <= 0 && !t->lock_x && !t->lock_y) {
-                move_group(t->target, t->dx, t->dy);
-                return true;
+            {
+                float mdx = t->dx, mdy = t->dy;
+                if (t->move_target && t->center_group > 0) {
+                    int dst_obj = group_first_obj(t->center_group);
+                    int src_obj = group_first_obj(t->target);
+                    if (dst_obj >= 0 && src_obj >= 0) {
+                        mdx = (t->move_target_mode == 2) ? 0.f : (objects.x[dst_obj] - objects.x[src_obj]);
+                        mdy = (t->move_target_mode == 1) ? 0.f : (objects.y[dst_obj] - objects.y[src_obj]);
+                    }
+                }
+                if (objects.trig_duration[obj] <= 0 && !t->lock_x && !t->lock_y) {
+                    move_group(t->target, mdx, mdy);
+                    return true;
+                }
+                st.moves[i] = (Move){ .active = true, .easing = t->easing, .lock_x = t->lock_x, .lock_y = t->lock_y,
+                                      .group = t->target, .dx = mdx, .dy = mdy,
+                                      .dur = objects.trig_duration[obj], .rate = t->rate,
+                                      .source_obj = obj, .from_checkpoint = false };
             }
-            st.moves[i] = (Move){ .active = true, .easing = t->easing, .lock_x = t->lock_x, .lock_y = t->lock_y,
-                                  .group = t->target, .dx = t->dx, .dy = t->dy,
-                                  .dur = objects.trig_duration[obj], .rate = t->rate };
             return true;
 
         case TRIG_ALPHA:
@@ -794,6 +1140,55 @@ bool trig2_run(int obj) {
 
         case TRIG_TOGGLE:
             toggle_group(t->target, t->activate);
+            return true;
+        case TRIG_FOLLOW:
+            follow_start(t, obj, false);
+            return true;
+        case TRIG_FOLLOW_PY:
+            follow_start(t, obj, true);
+            return true;
+
+        case TRIG_TOUCH:
+            for (i = 0; i < MAX_TOUCHES && st.touches[i].active; i++);
+            if (i < MAX_TOUCHES) {
+                st.touches[i] = (TouchWatch){
+                    .active = true, .group = t->target, .source_obj = obj,
+                    .hold_mode = t->touch_hold, .toggle_mode = t->touch_mode,
+                    .dual_mode = t->touch_dual, .held = false
+                };
+            }
+            return true;
+
+        case TRIG_ON_DEATH:
+            for (i = 0; i < MAX_ON_DEATHS && st.on_deaths[i].active; i++);
+            if (i < MAX_ON_DEATHS) {
+                st.on_deaths[i] = (OnDeathWatch){ true, t->target, t->activate };
+            }
+            return true;
+
+        case TRIG_HIDE_PLAYER:
+            st.player_hidden = true;
+            return true;
+
+        case TRIG_SHOW_PLAYER:
+            st.player_hidden = false;
+            return true;
+
+        case TRIG_COLLISION:
+            for (i = 0; i < MAX_COLLS && st.colls[i].active; i++);
+            if (i < MAX_COLLS) {
+                st.colls[i] = (CollisionWatch){
+                    .active = true, .group = t->target,
+                    .block_a = t->item_id, .block_b = t->coll_block_b,
+                    .activate = t->activate, .on_exit = t->coll_on_exit,
+                    .colliding = false
+                };
+            }
+            return true;
+
+        case TRIG_PICKUP:
+            item_count_add(t->item_id, t->target_count);
+            count_watch_check(t->item_id, get_item_count(t->item_id));
             return true;
 
         case TRIG_SPAWN:
@@ -836,7 +1231,7 @@ bool trig2_run(int obj) {
                                              t->target_count, t->activate };
                 if (get_item_count(t->item_id) == t->target_count) {
                     st.counts[i].live = false;
-                    toggle_group(t->target, t->activate);
+                    toggle_group_ex(t->target, t->activate, true);
                 }
             }
             return true;
@@ -856,6 +1251,23 @@ bool trig2_run(int obj) {
                 if (st.moves[k].active && st.moves[k].group == t->target) st.moves[k].active = false;
             for (int k = 0; k < MAX_ROTATES; k++)
                 if (st.rotates[k].active && st.rotates[k].group == t->target) st.rotates[k].active = false;
+            for (int k = 0; k < MAX_FOLLOWS; k++) {
+                if (st.follows[k].active && st.follows[k].target == t->target) st.follows[k].active = false;
+                if (st.follow_pys[k].active && st.follow_pys[k].target == t->target) st.follow_pys[k].active = false;
+            }
+            for (int k = 0; k < MAX_SPAWNS; k++)
+                if (st.spawns[k].active && st.spawns[k].group == t->target) st.spawns[k].active = false;
+            for (int k = 0; k < MAX_TOUCHES; k++) {
+                if (!st.touches[k].active) continue;
+                bool match = (st.touches[k].group == t->target);
+                int so = st.touches[k].source_obj;
+                if (!match && og_count && so >= 0 && so < nobjs) {
+                    for (int m = 0; m < og_count[so]; m++)
+                        if (og_data[og_start[so] + m] == t->target) { match = true; break; }
+                }
+                if (match) st.touches[k].active = false;
+            }
+            if (t->target > 0 && t->target < MAX_GROUP) st.groups[t->target].a_active = false;
             return true;
 
         case TRIG_ANIMATE:
@@ -923,18 +1335,12 @@ static void run_spawn(int g) {
     }
 }
 
-// a teleport moves the player without moving him through the level: the moves
-// that follow the player must not take the jump (High Life's monster followed
-// him down the map), and a lock across the jump belongs to the section that
-// ended, so it stops
+// a teleport moves the player without moving him through the level: reset the
+// reference position so locked moves don't jump across the teleport, but keep
+// them active so background/decor locks survive teleports (Future Funk)
 void trig2_player_teleported(void) {
     st.player_x = state.player.x;
     st.player_y = state.player.y;
-    for (int i = 0; i < MAX_MOVES; i++) {
-        Move *m = &st.moves[i];
-        if (m->active && (m->lock_x || m->lock_y))
-            m->active = false;
-    }
 }
 
 void trig2_update(float dt) {
@@ -951,7 +1357,7 @@ void trig2_update(float dt) {
         if (!t->count_prev_set) { t->count_prev_set = true; t->count_prev = get_item_count(t->item_id); }
         int v = get_item_count(t->item_id);
         if (v == t->target_count && v != t->count_prev) {
-            toggle_group(t->target, t->activate);
+            toggle_group_ex(t->target, t->activate, true);
 #ifdef __PSP__
             psp_log("COUNT fired item %d v %d target %d group %d\n", t->item_id, v, t->target_count, t->target);
 #endif
@@ -973,11 +1379,16 @@ void trig2_update(float dt) {
         float ddx = tx - m->done_x, ddy = ty - m->done_y;
         m->done_x = tx;
         m->done_y = ty;
-        if (m->lock_x) ddx += pdx;
-        if (m->lock_y) ddy += pdy;
+        // gd3ds: a locked axis REPLACES the offset with the player's delta;
+        // the offset only runs on the unlocked axes
+        if (m->lock_x) ddx = pdx;
+        if (m->lock_y) ddy = pdy;
         move_group(m->group, ddx, ddy);
         if (p >= 1) m->active = false;
     }
+
+    py_sample(dt);
+    run_follows(dt);
 
     for (int g = 1; g <= st.max_group; g++) {
         Group *gr = &st.groups[g];
@@ -1028,9 +1439,112 @@ void trig2_update(float dt) {
         }
         i++;
     }
+    // GD 2.1 touch triggers (1595) — matches gd3ds-2.1 handleTouchTriggers
+    if (!state.dead) {
+        bool hold = state.input.holdJump;
+        bool p1_pressed = state.input.pressedJump || (!st.old_hold && hold);
+        bool p1_released = st.old_hold && !hold;
+        st.old_hold = hold;
+        for (int i = 0; i < MAX_TOUCHES; i++) {
+            TouchWatch *tw = &st.touches[i];
+            if (!tw->active || tw->group == 0 || tw->group >= MAX_GROUP) continue;
+            bool was_held = tw->held;
+            bool next_held = was_held;
+            if (p1_pressed && !was_held) next_held = true;
+            if (p1_released && was_held) next_held = false;
+            if (tw->hold_mode && !was_held && hold) next_held = true;
+
+            bool pressed = !was_held && next_held;
+            bool released = was_held && !next_held;
+            tw->held = next_held;
+
+            if (pressed) {
+                bool applied = (tw->toggle_mode == 1) ? true
+                             : (tw->toggle_mode == 2) ? false
+                             : st.groups[tw->group].off;
+                tw->applied = applied;
+                toggle_group_ex(tw->group, applied, true);
+            } else if (released && tw->hold_mode) {
+                toggle_group_ex(tw->group, !tw->applied, true);
+            }
+        }
+    } else {
+        st.old_hold = false;
+    }
+
+    // GD 2.1 on-death triggers (1812)
+    if (state.dead && !st.was_dead) {
+        for (int i = 0; i < MAX_ON_DEATHS; i++) {
+            OnDeathWatch *od = &st.on_deaths[i];
+            if (!od->active) continue;
+            od->active = false;
+            toggle_group_ex(od->group, od->activate, true);
+        }
+    }
+    st.was_dead = state.dead;
+
+    // GD 2.1 collision triggers (1815) + collision blocks (1816)
+    if (!state.dead && coll_block_n > 0) {
+        for (int i = 0; i < MAX_COLLS; i++) {
+            CollisionWatch *cw = &st.colls[i];
+            if (!cw->active) continue;
+            bool hit = false;
+            for (int a = 0; a < coll_block_n && !hit; a++) {
+                if (coll_blocks[a].block_id != cw->block_a) continue;
+                int oa = coll_blocks[a].obj;
+                if (objects.toggled[oa]) continue;
+                float ha = 15.f * OBJ_SCALE(oa);
+                float xa = objects.x[oa], ya = objects.y[oa];
+                for (int b = 0; b < coll_block_n; b++) {
+                    if (a == b || coll_blocks[b].block_id != cw->block_b) continue;
+                    if (!coll_blocks[a].dynamic && !coll_blocks[b].dynamic) continue;
+                    int ob = coll_blocks[b].obj;
+                    if (objects.toggled[ob]) continue;
+                    float hb = 15.f * OBJ_SCALE(ob);
+                    if (fabsf(xa - objects.x[ob]) <= ha + hb &&
+                        fabsf(ya - objects.y[ob]) <= ha + hb) {
+                        hit = true;
+                        break;
+                    }
+                }
+            }
+            if (!cw->on_exit) {
+                if (hit && !cw->colliding) {
+                    toggle_group_ex(cw->group, cw->activate, true);
+                    // if an instant move teleported the block out of collision, clear colliding immediately
+                    bool still_hit = false;
+                    for (int a = 0; a < coll_block_n && !still_hit; a++) {
+                        if (coll_blocks[a].block_id != cw->block_a) continue;
+                        int oa = coll_blocks[a].obj;
+                        if (objects.toggled[oa]) continue;
+                        float ha = 15.f * OBJ_SCALE(oa);
+                        float xa = objects.x[oa], ya = objects.y[oa];
+                        for (int b = 0; b < coll_block_n; b++) {
+                            if (a == b || coll_blocks[b].block_id != cw->block_b) continue;
+                            if (!coll_blocks[a].dynamic && !coll_blocks[b].dynamic) continue;
+                            int ob = coll_blocks[b].obj;
+                            if (objects.toggled[ob]) continue;
+                            float hb = 15.f * OBJ_SCALE(ob);
+                            if (fabsf(xa - objects.x[ob]) <= ha + hb &&
+                                fabsf(ya - objects.y[ob]) <= ha + hb) {
+                                still_hit = true;
+                                break;
+                            }
+                        }
+                    }
+                    hit = still_hit;
+                }
+            } else {
+                if (!hit && cw->colliding) toggle_group_ex(cw->group, cw->activate, true);
+            }
+            cw->colliding = hit;
+        }
+    }
 }
 
-/* ---- pulses --------------------------------------------------------- */
+bool trig2_player_hidden(void) {
+    return st.player_hidden;
+}
 
 static float pulse_strength(const Pulse *p) {
     if (p->fade_in > 0 && p->t < p->fade_in) return p->t / p->fade_in;
@@ -1128,16 +1642,15 @@ void trig2_object_color(int obj, int col_type, Color *color, float *opacity) {
     }
 }
 
-/* graphics.c: every group the object is in is at alpha 0 (an alpha trigger
-faded it out), so it draws nothing this frame: the scan of the objects skips
-it instead of making its sprites for the sort and the draw to throw away */
+/* graphics.c: any group the object is in is at alpha 0 (effective alpha is the
+product of all its groups' alphas), so it draws nothing this frame */
 bool trig2_object_hidden(int obj) {
     if (!og_count || obj < 0 || obj >= nobjs || !og_count[obj]) return false;
 
     for (int k = 0; k < og_count[obj]; k++)
-        if (st.groups[og_data[og_start[obj] + k]].alpha > 0.f) return false;
+        if (st.groups[og_data[og_start[obj] + k]].alpha <= 0.f) return true;
 
-    return true;
+    return false;
 }
 
 /* graphics.c: the animation an animate trigger gave the object (through any
@@ -1176,14 +1689,29 @@ static void count_watch_check(int item, int value) {
 // only the groups the level uses (up to its highest), not all MAX_GROUP:
 // there can be a hundred checkpoints
 typedef struct {
+    int obj;
+    float dx, dy, ang;
+} RotEntry;
+
+typedef struct {
     Move moves[MAX_MOVES];
     Spawn spawns[MAX_SPAWNS];
     Pulse pulses[MAX_PULSES];
     Rotate rotates[MAX_ROTATES];
+    Follow follows[MAX_FOLLOWS];
+    FollowPy follow_pys[MAX_FOLLOWS];
+    TouchWatch touches[MAX_TOUCHES];
+    OnDeathWatch on_deaths[MAX_ON_DEATHS];
+    CollisionWatch colls[MAX_COLLS];
+    CountWatch counts[MAX_COUNTS];
+    ItemCount items[MAX_ITEM_COUNTS];
+    int item_n;
+    bool player_hidden;
     int npulses;
     int ngroups;
-    float *rot;          // rot_dx, rot_dy, rot_ang (a level with rotations)
-    u8 *act;             // which triggers/collectables had already run
+    int nrot;
+    RotEntry *rot;       // sparse rotated objects only (saves ~1.3 MB/checkpoint)
+    u8 *act;             // bitset of objects.activated ((nobjs+7)/8 bytes)
     Group groups[];
 } Snapshot;
 
@@ -1195,14 +1723,39 @@ void *trig2_save(void) {
     memcpy(s->spawns, st.spawns, sizeof(st.spawns));
     memcpy(s->pulses, st.pulses, sizeof(st.pulses));
     memcpy(s->rotates, st.rotates, sizeof(st.rotates));
+    memcpy(s->follows, st.follows, sizeof(st.follows));
+    memcpy(s->follow_pys, st.follow_pys, sizeof(st.follow_pys));
+    memcpy(s->touches, st.touches, sizeof(st.touches));
+    memcpy(s->on_deaths, st.on_deaths, sizeof(st.on_deaths));
+    memcpy(s->colls, st.colls, sizeof(st.colls));
+    memcpy(s->counts, st.counts, sizeof(st.counts));
+    memcpy(s->items, item_counts, sizeof(item_counts));
+    s->item_n = item_count_n;
+    s->player_hidden = st.player_hidden;
     s->act = NULL;
-    if (objects.activated && nobjs > 0 && (s->act = malloc(nobjs)))
-        memcpy(s->act, objects.activated, nobjs);
+    if (objects.activated && nobjs > 0) {
+        int nbytes = (nobjs + 7) >> 3;
+        s->act = calloc(nbytes, 1);
+        if (s->act) {
+            for (int o = 0; o < nobjs; o++)
+                if (objects.activated[o]) s->act[o >> 3] |= (u8)(1u << (o & 7));
+        }
+    }
     s->rot = NULL;
-    if (has_rotations && (s->rot = malloc(sizeof(float) * 3 * nobjs))) {
-        memcpy(s->rot, rot_dx, sizeof(float) * nobjs);
-        memcpy(s->rot + nobjs, rot_dy, sizeof(float) * nobjs);
-        memcpy(s->rot + 2 * nobjs, rot_ang, sizeof(float) * nobjs);
+    s->nrot = 0;
+    if (has_rotations && rot_dx && rot_dy && rot_ang) {
+        int cnt = 0;
+        for (int o = 0; o < nobjs; o++)
+            if (rot_dx[o] != 0.f || rot_dy[o] != 0.f || rot_ang[o] != 0.f) cnt++;
+        if (cnt > 0 && (s->rot = malloc(sizeof(RotEntry) * cnt))) {
+            int k = 0;
+            for (int o = 0; o < nobjs; o++) {
+                if (rot_dx[o] != 0.f || rot_dy[o] != 0.f || rot_ang[o] != 0.f) {
+                    s->rot[k++] = (RotEntry){ o, rot_dx[o], rot_dy[o], rot_ang[o] };
+                }
+            }
+            s->nrot = k;
+        }
     }
     s->npulses = st.npulses;
     s->ngroups = n;
@@ -1221,36 +1774,35 @@ void trig2_restore(const void *snapshot) {
     memcpy(st.spawns, s->spawns, sizeof(st.spawns));
     memcpy(st.pulses, s->pulses, sizeof(st.pulses));
     memcpy(st.rotates, s->rotates, sizeof(st.rotates));
+    memcpy(st.follows, s->follows, sizeof(st.follows));
+    memcpy(st.follow_pys, s->follow_pys, sizeof(st.follow_pys));
+    memcpy(st.touches, s->touches, sizeof(st.touches));
+    memcpy(st.on_deaths, s->on_deaths, sizeof(st.on_deaths));
+    memcpy(st.colls, s->colls, sizeof(st.colls));
+    memcpy(st.counts, s->counts, sizeof(st.counts));
+    memcpy(item_counts, s->items, sizeof(item_counts));
+    item_count_n = s->item_n;
+    st.player_hidden = s->player_hidden;
     // gd3ds marks every buffer a checkpoint restored and still running: the
-    // trigger starts no second one for it (uploadToRotateBuffer's guard)
+    // trigger starts no second one for it (uploadToRotateBuffer / Move guard)
     for (int i = 0; i < MAX_ROTATES; i++)
         st.rotates[i].from_checkpoint = st.rotates[i].active;
-#ifdef __PSP__
-    if (psp_rot_probe > 0) {
-        int n = 0;
-        for (int i = 0; i < MAX_ROTATES; i++) if (st.rotates[i].active) {
-            if (n < 6)
-                psp_log("ROTREST2 obj %d group %d t %.2f/%.2f applied %.1f\n",
-                        st.rotates[i].source_obj, st.rotates[i].group, st.rotates[i].t,
-                        st.rotates[i].dur, st.rotates[i].applied_deg);
-            n++;
+    for (int i = 0; i < MAX_MOVES; i++)
+        st.moves[i].from_checkpoint = st.moves[i].active;
+    if (has_rotations && s->rot && rot_dx && rot_dy && rot_ang) {
+        for (int k = 0; k < s->nrot; k++) {
+            int o = s->rot[k].obj;
+            if (o >= 0 && o < nobjs) {
+                rot_dx[o] = s->rot[k].dx;
+                rot_dy[o] = s->rot[k].dy;
+                rot_ang[o] = s->rot[k].ang;
+            }
         }
-        psp_log("ROTREST2 live %d\n", n);
     }
-#endif
-    if (has_rotations && s->rot) {
-        memcpy(rot_dx, s->rot, sizeof(float) * nobjs);
-        memcpy(rot_dy, s->rot + nobjs, sizeof(float) * nobjs);
-        memcpy(rot_ang, s->rot + 2 * nobjs, sizeof(float) * nobjs);
+    if (s->act && objects.activated) {
+        for (int o = 0; o < nobjs; o++)
+            objects.activated[o] = (s->act[o >> 3] >> (o & 7)) & 1;
     }
-    // restore the trigger state exactly as it was. gd3ds never re-activates
-    // triggers on a respawn; re-activating the ones ahead of the player made a
-    // finished rotate/move fire again on top of the offsets the snapshot had
-    // already brought back (the "7-8 blocks ahead" band). Only collectables
-    // come back: their item counts reset, so one left activated would never
-    // count again.
-    if (s->act && objects.activated)
-        memcpy(objects.activated, s->act, nobjs);
     st.npulses = s->npulses;
     if (st.npulses < 0) st.npulses = 0;
     if (st.npulses > MAX_PULSES) st.npulses = MAX_PULSES;
@@ -1263,12 +1815,10 @@ void trig2_restore(const void *snapshot) {
     npulsed = 0;
     place_objects();
 
-    // collectables only: item counts restarted, so a pickup that stayed
-    // activated would never add its item again. Triggers keep the activated
-    // state from the checkpoint snapshot (gd3ds does the same).
+    // collectables only ahead of the player: triggers keep snapshot activated state
     for (int o = 0; o < nobjs; o++) {
         if (objects.x[o] < state.player.x) continue;
-        if (pickup_item && pickup_item[o] >= 0) {
+        if (is_collectable_obj(objects.id[o])) {
             objects.activated[o] = 0;
             objects.toggled[o] = false;
         }

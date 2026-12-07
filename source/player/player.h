@@ -148,7 +148,9 @@ typedef struct {
     // the 2.1 modifier blocks (invisible)
     bool allow_dart_slide;   // D_MODIFIERBLOCK: the wave can rest on blocks
     bool allow_head_hit;     // H_MODIFIERBLOCK: the cube can hit its head
+    float touch_d, touch_h;  // seconds left (survives object check ordering, wiiu-style)
     bool holding_jump_cancelled; // J/S: a held jump stops working this frame
+    bool velocity_uncapped;  // GD 2.1: red/black orbs & red pads bypass ship/ufo vel cap
 #endif
 
     int rotation_direction;

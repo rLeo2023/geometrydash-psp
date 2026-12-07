@@ -18,6 +18,9 @@
 #include "utils/gfx.h"
 
 #include "easing.h"
+#ifdef __PSP__
+#include "triggers_v2.h"
+#endif
 
 inline float gravFloor(Player *player) { return player->upside_down ? -state.ceiling_y : state.ground_y; }
 
@@ -433,6 +436,26 @@ void ship_gamemode(Player *player) {
 
 
 
+    float min = player->mini ? -406.566f : -345.6f;
+    float max = player->mini ? 508.248f : 432.0f;
+
+#ifdef __PSP__
+    if (player->velocity_uncapped) {
+        if ((player->vel_y >= 0.f && player->vel_y < max) ||
+            (player->vel_y <= 0.f && player->vel_y > min)) {
+            player->velocity_uncapped = false;
+        }
+    }
+    if (player->velocity_uncapped) {
+        float threshold = state.dual ? -velocity_thresholds[state.speed] : grav(player, velocity_thresholds[state.speed]);
+        bool legacy_falling = player->vel_y <= threshold;
+        float ship_mod = (player->vel_y < 0.f) ? -1.f : 0.8f;
+        if (!state.input.holdJump && !legacy_falling) ship_mod = 1.2f;
+        float boost = (state.input.holdJump && legacy_falling) ? 0.5f : 0.4f;
+        player->gravity = -ship_mod * boost * (player->mini ? 3287.186216f : 2794.108284f);
+        if (state.input.holdJump) player->buffering_state = BUFFER_END;
+    } else
+#endif
     if (state.dual) {
         // Make both dual players symmetric by using inverted ship gravity
         if (state.input.holdJump) {
@@ -461,14 +484,16 @@ void ship_gamemode(Player *player) {
                 player->gravity = player->mini ? -1051.8984f : -894.11464f;
         }
     }
-    
-    float min = player->mini ? -406.566f : -345.6f;
-    float max = player->mini ? 508.248f : 432.0f;
 
-    if (player->gravity < 0 && player->vel_y < min) {
-        player->vel_y = min;
-    } else if (player->gravity > 0 && player->vel_y > max) {
-        player->vel_y = max;
+#ifdef __PSP__
+    if (!player->velocity_uncapped)
+#endif
+    {
+        if (player->gravity < 0 && player->vel_y < min) {
+            player->vel_y = min;
+        } else if (player->gravity > 0 && player->vel_y > max) {
+            player->vel_y = max;
+        }
     }
 }
 
@@ -582,6 +607,9 @@ void ufo_gamemode(Player *player) {
         player->buffering_state = BUFFER_END;
         player->velocity_override = true;
         player->burst_particle_timer = BURST_PARTICLES_DURATION;
+#ifdef __PSP__
+        player->velocity_uncapped = false;
+#endif
     } else {
         // Same as ship
         if (!state.dual) {
@@ -613,10 +641,21 @@ void ufo_gamemode(Player *player) {
     float min = player->mini ? -406.566f : -345.6f;
     float max = player->mini ? 508.248f : 432.0f;
 
-    if (player->vel_y < min) {
-        player->vel_y = min;
-    } else if (player->vel_y > max) {
-        player->vel_y = max;
+#ifdef __PSP__
+    if (player->velocity_uncapped) {
+        if ((player->vel_y >= 0.f && player->vel_y < max) ||
+            (player->vel_y <= 0.f && player->vel_y > min)) {
+            player->velocity_uncapped = false;
+        }
+    }
+    if (!player->velocity_uncapped)
+#endif
+    {
+        if (player->vel_y < min) {
+            player->vel_y = min;
+        } else if (player->vel_y > max) {
+            player->vel_y = max;
+        }
     }
 }
 
@@ -1190,6 +1229,9 @@ void handle_player(Player *player) {
 #ifdef __PSP__
     player->allow_dart_slide = false;
     player->allow_head_hit = false;
+    if (player->touch_d > 0.f) player->touch_d -= STEPS_DT;
+    if (player->touch_h > 0.f) player->touch_h -= STEPS_DT;
+    if (player->on_ground) player->velocity_uncapped = false;
     player->holding_jump_cancelled = false;
 #endif
     
@@ -1591,6 +1633,9 @@ void draw_player(Player *player) {
 
     // Don't draw player if respawning and should hide
     if (state.respawn_effect_data.active && state.respawn_effect_data.hide_player) return;
+#ifdef __PSP__
+    if (trig2_player_hidden()) return;
+#endif
 
 #ifdef __PSP__
     draw_dash_fire(player);
