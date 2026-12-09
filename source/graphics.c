@@ -1126,17 +1126,14 @@ have_tint: ;
     // Set opacity here
     if (vo->layer == 0) objects.opacity[game_object] = real_opacity / 255.f;
 
-    C2D_PlainImageTint(&vo->tint, C2D_Color32(col.color.r, col.color.g, col.color.b, real_opacity), 1.f);
-
 #ifdef __PSP__
+    if (real_opacity <= 0) return false;
+    if ((col.color.r | col.color.g | col.color.b) == 0 && col.blending) return false;
+    C2D_PlainImageTint(&vo->tint, C2D_Color32(col.color.r, col.color.g, col.color.b, real_opacity), 1.f);
     vo->skey = compute_sort_key(vo);
     vo->blend = col.blending;
-    {
-        u32 tint = vo->tint.corners[0].color;
-        if ((tint >> 24) == 0) return false;
-        if ((tint & 0xffffff) == 0 && col.blending) return false;
-    }
 #else
+    C2D_PlainImageTint(&vo->tint, C2D_Color32(col.color.r, col.color.g, col.color.b, real_opacity), 1.f);
     (void)base_channel;
 #endif
     return true;
@@ -1487,13 +1484,28 @@ static uint32_t compute_sort_key(SpriteObject *s)
 
     s->zlayer = zlayer;
 
-    // Pack into 32 bits (matches gd3ds-2.1 key layout)
+    // Pack into 24 bits (3-pass radix sort).
+    // On PSP, pack child_z into 5 bits (-16..15) and use the lowest 3 bits
+    // for the texture pointer hash so sprites at the exact same
+    // (zlayer, sheet, zorder, child_z) batch by texture without changing draw order.
+#ifdef __PSP__
+    uint32_t zl = (uint32_t)(zlayer + 8) & 0x3Fu;               // 6 bits (18..23)
+    uint32_t zs = (uint32_t)(3 - sheet) & 0x3u;                 // 2 bits (16..17)
+    uint32_t zo = (uint32_t)(zorder + 128) & 0xFFu;             // 8 bits (8..15)
+    int cz_s = child_z + 16;
+    if (cz_s < 0) cz_s = 0; else if (cz_s > 31) cz_s = 31;
+    uint32_t cz = (uint32_t)cz_s;                               // 5 bits (3..7)
+    uint32_t tx = (uint32_t)((((uintptr_t)s->spr.image.tex * 2654435761u) >> 29) & 0x7u); // 3 bits (0..2)
+
+    return (zl << 18) | (zs << 16) | (zo << 8) | (cz << 3) | tx;
+#else
     uint32_t zl = (uint32_t)(zlayer + 8);     // fits in 6 bits
     uint32_t zs = (uint32_t)(3 - sheet);      // fits in 2 bits
     uint32_t zo = (uint32_t)(zorder + 128);   // fits in 8 bits
     uint32_t cz = (uint32_t)(child_z + 128);  // fits in 8 bits
 
     return (zl << 18) | (zs << 16) | (zo << 8) | cz;
+#endif
 }
 
 // the key the sprite got when it was made (set_sprite_tint: the object's
@@ -2058,6 +2070,9 @@ void create_objects() {
     int height = ceilf((SCREEN_HEIGHT_AREA) / SECTION_SIZE);
     int cam_sx = (int)((state.camera_x) / SECTION_SIZE);
     int cam_sy = (int)((state.camera_y - LEVEL_Y_OFFSET) / SECTION_SIZE);
+    const float screen_w = SCREEN_WIDTH / SCALE;
+    const float screen_h = SCREEN_HEIGHT / SCALE;
+    const bool mirror_neg = (state.mirror_mult < 0);
     u64 start = svcGetSystemTick();
     // Create sprites (2-section margin so large scaled deco/bossfight pieces aren't clipped early)
 #ifdef __PSP__
@@ -2077,28 +2092,28 @@ void create_objects() {
             for (int i = 0; i < sec->object_count; i++) {
                 int obj = sec->objects[i];
                 if (obj < 0 || obj >= objects.count) continue;
+                if (objects.toggled[obj]) continue;
+                int id = objects.id[obj];
+                if (!is_valid_object(id)) continue;
                 
                 float calc_x = (objects.x[obj] - state.camera_x);
                 float calc_y = SCREEN_HEIGHT - ((objects.y[obj] - state.camera_y));  
 #ifdef __PSP__
+                float obj_scale = OBJ_SCALE(obj);
                 // as far off the screen as the object's own sprites reach
                 // (the animated 2.0 ones are worked out over all their frames
                 // at load, so they need no flat margin either; a fade moving
                 // the objects around still does)
-                float reach = object_cull_radius[objects.id[obj]] * OBJ_SCALE(obj) * 1.3f + 8.f;
-                if (reach < CULL_MARGIN && object_cull_radius[objects.id[obj]] <= 0.f)
+                float cull_r = object_cull_radius[id];
+                float reach = cull_r * obj_scale * 1.3f + 8.f;
+                if (reach < CULL_MARGIN && cull_r <= 0.f)
                     reach = CULL_MARGIN;
                 if (current_fading_effect != FADE_NONE) reach = CULL_MARGIN;
 #else
                 const float reach = 60.f;
 #endif
-                if (calc_x < -reach || calc_x >= (SCREEN_WIDTH / SCALE) + reach) continue;
-                if (calc_y < -reach || calc_y >= (SCREEN_HEIGHT / SCALE) + reach) continue;
-
-                // Skip invalid objects
-                if (!is_valid_object(objects.id[obj]) || objects.toggled[obj]) {
-                    continue;
-                }
+                if (calc_x < -reach || calc_x >= screen_w + reach) continue;
+                if (calc_y < -reach || calc_y >= screen_h + reach) continue;
 
 #ifdef __PSP__
                 // an alpha trigger has faded every group it is in to nothing:
@@ -2107,7 +2122,7 @@ void create_objects() {
                 if (trig2_object_hidden(obj)) continue;
 #endif
 
-                int fade_val = obj_edge_fade(calc_x, SCREEN_WIDTH / SCALE);
+                int fade_val = obj_edge_fade(calc_x, screen_w);
                 bool fade_edge = (fade_val == 255 || fade_val == 0);
 
                 if (fade_edge) handle_special_fading(obj, calc_x, calc_y);
@@ -2127,7 +2142,7 @@ void create_objects() {
                 } else
 #endif
                 {
-                    spin_speed = get_rotation_speed(objects.id[obj]);
+                    spin_speed = get_rotation_speed(id);
                     if (spin_speed != 0.f)
                         objects.rotation[obj] += ((objects.random[obj] & 1) ? -spin_speed : spin_speed) * delta;
                 }
@@ -2137,14 +2152,14 @@ void create_objects() {
 
                 spawn_object_at(
                     obj,
-                    objects.id[obj],
+                    id,
                     get_mirror_x(calc_x + fade_x, state.mirror_factor),
                     calc_y + fade_y,
                     objects.rotation[obj],
-                    objects.flippedH[obj] ^ (state.mirror_mult < 0),
+                    objects.flippedH[obj] ^ mirror_neg,
                     objects.flippedV[obj],
 #ifdef __PSP__
-                    fade_scale * OBJ_SCALE(obj)
+                    fade_scale * obj_scale
 #else
                     fade_scale
 #endif
@@ -2327,6 +2342,10 @@ void draw_player_graphics() {
 
 void draw_objects() {
     u64 start = svcGetSystemTick();
+#ifdef __PSP__
+    const float screen_w = SCREEN_WIDTH / SCALE;
+    const float screen_h = SCREEN_HEIGHT / SCALE;
+#endif
 
     // Draw
     for (size_t s = 0; s < sprite_count; s++) {
@@ -2334,19 +2353,13 @@ void draw_objects() {
 
         if (obj->obj != -1) {
 #ifdef __PSP__
-            // the tint already has the channel's color and blending in it: a
-            // fully hidden one (black, or faded out) costs nothing more
-            u32 tint = obj->tint.corners[0].color;
-            if ((tint >> 24) == 0) continue;
-            if ((tint & 0xffffff) == 0 && obj->blend) continue;
-
             // off the screen: the GE would clip it, after its four vertices
             // had been built (a sprite turned any way fits in this circle)
             {
                 const C2D_DrawParams *p = &obj->spr.params;
                 float rr = (fabsf(p->pos.w) + fabsf(p->pos.h)) * 0.5f;
-                if (p->pos.x + rr <= 0.f || p->pos.x - rr >= (SCREEN_WIDTH / SCALE) ||
-                    p->pos.y + rr <= 0.f || p->pos.y - rr >= (SCREEN_HEIGHT / SCALE)) continue;
+                if (p->pos.x + rr <= 0.f || p->pos.x - rr >= screen_w ||
+                    p->pos.y + rr <= 0.f || p->pos.y - rr >= screen_h) continue;
             }
 
             change_blending(obj->blend);

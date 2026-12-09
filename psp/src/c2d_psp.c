@@ -728,10 +728,16 @@ void C2Di_FlushVtxBuf( void )
 		size_t j = i, k;
 		int m = 0;
 
-		if( i + 6 <= n && PSP_IsSprite( ctx, i ))
+		// Only emit a GU_SPRITES run when there are enough consecutive upright
+		// quads (or the whole remainder is upright) so isolated upright sprites
+		// between rotated ones don't shatter a GU_TRIANGLES batch into hundreds
+		// of tiny draw calls.
+		size_t spr_end = i;
+		while( spr_end + 6 <= n && PSP_IsSprite( ctx, spr_end ))
+			spr_end += 6;
+		if( spr_end > i && ( spr_end - i >= 24 || spr_end == n ))
 		{
-			while( j + 6 <= n && PSP_IsSprite( ctx, j ))
-				j += 6;
+			j = spr_end;
 			// two corners per quad: top left, bottom right
 			out = GE_DrawBegin(( j - i ) / 3 );
 			for( k = i; out && k < j; k += 6 )
@@ -757,9 +763,21 @@ void C2Di_FlushVtxBuf( void )
 		{
 			size_t need = 0;
 
-			do
+			j = ( spr_end > i ) ? spr_end : ( i + 3 );
+			while( j < n )
+			{
+				if( j + 6 <= n && PSP_IsSprite( ctx, j ))
+				{
+					size_t r = j + 6;
+					while( r + 6 <= n && PSP_IsSprite( ctx, r ))
+						r += 6;
+					if( r - j >= 24 || r == n )
+						break;
+					j = r;
+					continue;
+				}
 				j += 3;
-			while( j < n && !( j + 6 <= n && PSP_IsSprite( ctx, j )));
+			}
 			if( j > n )
 				j = n;
 

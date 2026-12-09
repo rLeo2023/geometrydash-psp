@@ -79,9 +79,6 @@ void item_count_add(int id, int delta) {
     if (id < 0 || id > 9999) return;
     for (int i = 0; i < item_count_n; i++) if (item_counts[i].id == id) {
         item_counts[i].value += delta;
-#ifdef __PSP__
-        psp_log("ITEM %d -> %d\n", id, item_counts[i].value);
-#endif
         return;
     }
     if (item_count_n < MAX_ITEM_COUNTS) { item_counts[item_count_n].id = id; item_counts[item_count_n].value = delta; item_count_n++; }
@@ -740,11 +737,6 @@ void trig2_parse_object(int obj, char **tokens, int count) {
             }
         }
     }
-#ifdef __PSP__
-    if (id == TRIG_COUNT || id == TRIG_INSTANT_COUNT || (pickup_item && obj < nobjs && pickup_item[obj] >= 0))
-        psp_log("PARSED id %d obj %d item %d target %d group %d act %d multi %d mode %d\n",
-                id, obj, t->item_id, t->target_count, t->target, t->activate, t->count_multi, t->count_mode);
-#endif
 }
 
 void trig2_level_loaded(void) {
@@ -1359,12 +1351,6 @@ bool trig2_run(int obj) {
                 if (st.rotates[i].active && st.rotates[i].source_obj == obj &&
                     st.rotates[i].from_checkpoint) {
                     st.rotates[i].from_checkpoint = false;
-#ifdef __PSP__
-                    if (psp_rot_probe > 0)
-                        psp_log("ROTARM reuse obj %d group %d t %.2f/%.2f applied %.1f\n",
-                                obj, st.rotates[i].group, st.rotates[i].t,
-                                st.rotates[i].dur, st.rotates[i].applied_deg);
-#endif
                     return true;
                 }
             // no duration: the turn happens all at once (wiidash does this)
@@ -1382,15 +1368,6 @@ bool trig2_run(int obj) {
                     .total_deg = t->rotate_deg, .dur = objects.trig_duration[obj], .t = 0,
                     .source_obj = obj, .from_checkpoint = false
                 };
-#ifdef __PSP__
-                if (psp_rot_probe > 0) {
-                    int n = 0;
-                    for (int k = 0; k < MAX_ROTATES; k++)
-                        if (st.rotates[k].active && st.rotates[k].group == t->target) n++;
-                    psp_log("ROTARM new   obj %d group %d center %d dur %.2f (active on this group: %d)\n",
-                            obj, t->target, t->center_group, objects.trig_duration[obj], n);
-                }
-#endif
             }
             return true;
     }
@@ -1431,9 +1408,6 @@ void trig2_update(float dt) {
         int v = get_item_count(t->item_id);
         if (v == t->target_count && v != t->count_prev) {
             toggle_group_ex(t->target, t->activate, true);
-#ifdef __PSP__
-            psp_log("COUNT fired item %d v %d target %d group %d\n", t->item_id, v, t->target_count, t->target);
-#endif
             if (!t->count_multi) t->count_prev_set = false; // one shot unless multi
         }
         t->count_prev = v;
@@ -1750,9 +1724,6 @@ static void count_watch_check(int item, int value) {
         if (c->live && c->item == item && value == c->count) {
             c->live = false;
             toggle_group_ex(c->group, c->activate, true);
-#ifdef __PSP__
-            psp_log("COUNTWATCH fired item %d value %d group %d act %d\n", c->item, value, c->group, c->activate);
-#endif
         }
     }
 }
