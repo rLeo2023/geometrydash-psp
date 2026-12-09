@@ -739,6 +739,13 @@ void trig2_parse_object(int obj, char **tokens, int count) {
     }
 }
 
+static void *trig2_pos_arena = NULL;
+static void trig2_free_pos_arena(void) {
+    free(trig2_pos_arena);
+    trig2_pos_arena = NULL;
+    orig_x = orig_y = orig_rot = rot_dx = rot_dy = rot_ang = NULL;
+}
+
 void trig2_level_loaded(void) {
     if (!og_count) return;
 
@@ -757,30 +764,28 @@ void trig2_level_loaded(void) {
         for (int k = 0; k < og_count[o]; k++)
             gm_data[fill[og_data[og_start[o] + k]]++] = o;
 
-    free(orig_x);
-    free(orig_y);
-    orig_x = malloc(sizeof(float) * nobjs);
-    orig_y = malloc(sizeof(float) * nobjs);
-    if (orig_x && orig_y) {
-        memcpy(orig_x, objects.x, sizeof(float) * nobjs);
-        memcpy(orig_y, objects.y, sizeof(float) * nobjs);
-    }
-
-    free(orig_rot); free(rot_dx); free(rot_dy); free(rot_ang);
-    orig_rot = rot_dx = rot_dy = rot_ang = NULL;
-    if (has_rotations) {
-        orig_rot = malloc(sizeof(float) * nobjs);
-        rot_dx = calloc(nobjs, sizeof(float));
-        rot_dy = calloc(nobjs, sizeof(float));
-        rot_ang = calloc(nobjs, sizeof(float));
-        if (orig_rot && rot_dx && rot_dy && rot_ang) {
-            memcpy(orig_rot, objects.rotation, sizeof(float) * nobjs);
-        } else {
-            free(orig_rot); orig_rot = NULL;
-            free(rot_dx); rot_dx = NULL;
-            free(rot_dy); rot_dy = NULL;
-            free(rot_ang); rot_ang = NULL;
+    trig2_free_pos_arena();
+    {
+        size_t n = (size_t)nobjs;
+        size_t num_arrays = has_rotations ? 6 : 2;
+        trig2_pos_arena = calloc(num_arrays * n, sizeof(float));
+        if (!trig2_pos_arena && has_rotations) {
             has_rotations = false;
+            trig2_pos_arena = calloc(2 * n, sizeof(float));
+        }
+        if (trig2_pos_arena) {
+            float *p = (float *)trig2_pos_arena;
+            orig_x = p; p += n;
+            orig_y = p; p += n;
+            memcpy(orig_x, objects.x, sizeof(float) * n);
+            memcpy(orig_y, objects.y, sizeof(float) * n);
+            if (has_rotations) {
+                orig_rot = p; p += n;
+                rot_dx = p; p += n;
+                rot_dy = p; p += n;
+                rot_ang = p;
+                memcpy(orig_rot, objects.rotation, sizeof(float) * n);
+            }
         }
     }
     // Cache is_trigger_obj in obj_flags bit 2 so move_group/rotate_group/run_follows
@@ -810,12 +815,7 @@ void trig2_free(void) {
     free(og_count); og_count = NULL;
     free(og_data); og_data = NULL; og_len = og_cap = 0;
     free(gm_data); gm_data = NULL;
-    free(orig_x); orig_x = NULL;
-    free(orig_y); orig_y = NULL;
-    free(orig_rot); orig_rot = NULL;
-    free(rot_dx); rot_dx = NULL;
-    free(rot_dy); rot_dy = NULL;
-    free(rot_ang); rot_ang = NULL;
+    trig2_free_pos_arena();
     has_rotations = false;
     free(trig2_obj_scale); trig2_obj_scale = NULL;
     memset(gm_start, 0, sizeof(gm_start));

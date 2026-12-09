@@ -79,8 +79,11 @@ typedef struct {
 #ifdef __PSP__
     bool *main_col_HSV_enabled;
     bool *detail_col_HSV_enabled;
-    CompactHSV *main_col_HSV;
-    CompactHSV *detail_col_HSV;
+    u16 *main_col_HSV_idx;     // 0 = default (0,1,1), 1..N = index+1 into hsv_pool
+    u16 *detail_col_HSV_idx;
+    CompactHSV *hsv_pool;
+    u32 hsv_pool_count;
+    u32 hsv_pool_cap;
 #endif
 
     unsigned char *transition_applied;

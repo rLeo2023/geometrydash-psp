@@ -138,7 +138,18 @@ extern Color glow_color;
 #endif
 
 void calculate_lbg();
+#ifdef __PSP__
+static inline int get_col_channel_index(int channel) {
+    if (channel >= CHANNEL_SPECIAL_START) {
+        return (channel - CHANNEL_SPECIAL_START) + CHANNEL_NORMAL_END;
+    } else if (channel < 0 || channel >= CHANNEL_NORMAL_END) {
+        return 0;
+    }
+    return channel;
+}
+#else
 int get_col_channel_index(int channel);
+#endif
 int get_col_channel_from_index(int index);
 void init_col_channels();
 void handle_col_channel(int chan);

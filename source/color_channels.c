@@ -21,6 +21,7 @@ ColorChannel channels[COL_CHANNEL_NUM];
 
 ColTriggerBuffer col_trigger_buffer[COL_CHANNEL_NUM];
 
+#ifndef __PSP__
 // Convert channel id to buffer index
 int get_col_channel_index(int channel) {
     if (channel >= CHANNEL_SPECIAL_START) {
@@ -31,6 +32,7 @@ int get_col_channel_index(int channel) {
 
     return channel;
 }
+#endif
 
 // Convert from buffer index to channel id
 int get_col_channel_from_index(int index) {

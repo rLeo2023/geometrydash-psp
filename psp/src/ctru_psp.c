@@ -124,12 +124,11 @@ void *__wrap_memalign( size_t align, size_t size )
 	return p;
 }
 
-void psp_log_memory( const char *when )
+size_t psp_max_free_block( void )
 {
-	struct mallinfo mi = mallinfo();
 	size_t lo = 0, hi = 64 << 20;
 
-	// the biggest single block, by bisection
+	// the biggest single block in the malloc heap, by bisection
 	while( hi - lo > 16 * 1024 )
 	{
 		size_t mid = ( lo + hi ) / 2;
@@ -137,6 +136,13 @@ void psp_log_memory( const char *when )
 		if( p ) { free( p ); lo = mid; }
 		else hi = mid;
 	}
+	return lo;
+}
+
+void psp_log_memory( const char *when )
+{
+	struct mallinfo mi = mallinfo();
+	size_t lo = psp_max_free_block();
 	psp_log( "memory %s: in use %d KB, biggest free block %d KB\n", when, mi.uordblks / 1024, (int)( lo / 1024 ));
 }
 

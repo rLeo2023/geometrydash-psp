@@ -202,10 +202,6 @@ static void run_rewards_animation(float delta){
     }
 
     LevelData *level_data_sel = (state.custom_level ? &level_data : &main_level_data[curr_level_id]);
-    psp_log("lc_anim: current=%d,%d,%d saved=%d,%d,%d custom=%d phase=%d\n",
-        state.current_data.coin1, state.current_data.coin2, state.current_data.coin3,
-        level_data_sel->coin1, level_data_sel->coin2, level_data_sel->coin3,
-        state.custom_level, rewardAnimPhase);
     UIImage *rewardCenter = NULL;
 
     float scale_value = easeValue(BOUNCE_OUT, 3.f, 1.f, rewardAnimTime, 0.35f, 1.f);
@@ -470,6 +466,9 @@ void level_complete_init() {
         ui_label_set_text(completion_text, tr(text));
     } else {
         ui_run_func_on_tag(&screen_top, "funnytext", ui_disable_element);
+        ui_run_func_on_tag(&screen_top, "coin1", ui_enable_element);
+        ui_run_func_on_tag(&screen_top, "coin2", ui_enable_element);
+        ui_run_func_on_tag(&screen_top, "coin3", ui_enable_element);
 
         for(int i = 0; i < 3; i++){
             bool alreadyCollectedCoin = false;
@@ -497,6 +496,7 @@ void level_complete_init() {
 
     if (state.practice_mode) {
         ui_run_func_on_tag(&screen_top, "levelcomplete", ui_disable_element);
+        ui_run_func_on_tag(&screen_top, "practicecomplete", ui_enable_element);
         if (settingsState.doNot) {
             UIImage *level_complete_text = (UIImage *) ui_get_element_by_tag(&screen_top, "practicecomplete");
             if (level_complete_text) {
@@ -505,6 +505,7 @@ void level_complete_init() {
         }
     } else {
         ui_run_func_on_tag(&screen_top, "practicecomplete", ui_disable_element);
+        ui_run_func_on_tag(&screen_top, "levelcomplete", ui_enable_element);
         if (settingsState.doNot) {
             UIImage *level_complete_text = (UIImage *) ui_get_element_by_tag(&screen_top, "levelcomplete");
             if (level_complete_text) {

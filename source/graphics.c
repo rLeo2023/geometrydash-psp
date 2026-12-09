@@ -360,9 +360,18 @@ static bool anim_tex_sprite(int tex, C2D_Sprite *out) {
 }
 #endif
 
+#ifdef __PSP__
+static u8 obj_color_mask[GAME_OBJECT_COUNT]; // bit 0: has_main, bit 1: has_detail
+#define OBJ_HAS_MAIN(id)   ((obj_color_mask[id] & 1) != 0)
+#define OBJ_HAS_DETAIL(id) ((obj_color_mask[id] & 2) != 0)
+#endif
+
 void cache_all_sprites() {
     for (int id = 0; id < GAME_OBJECT_COUNT; id++) {
         const GameObject* obj = &game_objects[id];
+#ifdef __PSP__
+        obj_color_mask[id] = (u8)((obj_has_main(obj) ? 1 : 0) | (obj_has_detail(obj) ? 2 : 0));
+#endif
 
         // An object with no sprite of its own can still have children (the 2.1
         // monsters: a -1 texture with detail parts): its children's templates
@@ -1007,8 +1016,9 @@ static bool set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
         Color c = { 255, 255, 255 };
         if (base == 0) c = (Color){ 0, 0, 0 };
         else if (base > 0 && base != CHANNEL_V2_LIGHTER) c = channels[get_col_channel_index(base)].color;
-        if (objects.main_col_HSV_enabled && objects.main_col_HSV_enabled[vo->obj]) {
-            HSV hsv = hsv_unpack(objects.main_col_HSV[vo->obj]);
+        if (objects.main_col_HSV_enabled && objects.main_col_HSV_enabled[vo->obj] &&
+            objects.main_col_HSV_idx && objects.main_col_HSV_idx[vo->obj] && objects.hsv_pool) {
+            HSV hsv = hsv_unpack(objects.hsv_pool[objects.main_col_HSV_idx[vo->obj] - 1]);
             c = col_apply_hsv(c, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
         }
         col.color.r = (c.r + 255) / 2;
@@ -1026,21 +1036,22 @@ static bool set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
         // fill the slot: the parent computes it, the glow and the children
         // (and any other sprite on the same channel) reuse it
         bool is_detail = (vo->col_type == COLOR_TYPE_DETAIL || vo->col_type == COLOR_TYPE_ONLY_DETAIL);
-        if (objects.main_col_HSV_enabled && objects.detail_col_HSV_enabled) {
+        if (objects.main_col_HSV_enabled && objects.detail_col_HSV_enabled && objects.hsv_pool) {
+            u16 hidx = 0;
             if (!is_detail && objects.main_col_HSV_enabled[game_object]) {
-                HSV hsv = hsv_unpack(objects.main_col_HSV[game_object]);
-                col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
+                hidx = objects.main_col_HSV_idx[game_object];
             } else if (is_detail && objects.detail_col_HSV_enabled[game_object]) {
-                HSV hsv = hsv_unpack(objects.detail_col_HSV[game_object]);
-                col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
+                hidx = objects.detail_col_HSV_idx[game_object];
             } else if (is_detail && objects.main_col_HSV_enabled[game_object] &&
                        !obj_has_main(&game_objects[objects.id[game_object]])) {
                 // detail-only objects (e.g. 2.1 gradients 1888) store their HSV in main_col_HSV (keys 41/43)
-                HSV hsv = hsv_unpack(objects.main_col_HSV[game_object]);
-                col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
+                hidx = objects.main_col_HSV_idx[game_object];
             } else if (!is_detail && objects.detail_col_HSV_enabled[game_object]) {
                 // stars and similar base objects whose level data set the detail HSV
-                HSV hsv = hsv_unpack(objects.detail_col_HSV[game_object]);
+                hidx = objects.detail_col_HSV_idx[game_object];
+            }
+            if (hidx) {
+                HSV hsv = hsv_unpack(objects.hsv_pool[hidx - 1]);
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             }
         }
@@ -1071,21 +1082,22 @@ static bool set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
     {
         // the uncached path (INVISIBLE_GLOW, or no free slot): as before
 #ifdef __PSP__
-        if (objects.main_col_HSV_enabled && objects.detail_col_HSV_enabled) {
+        if (objects.main_col_HSV_enabled && objects.detail_col_HSV_enabled && objects.hsv_pool) {
             bool is_detail = (vo->col_type == COLOR_TYPE_DETAIL || vo->col_type == COLOR_TYPE_ONLY_DETAIL);
+            u16 hidx = 0;
             if (!is_detail && objects.main_col_HSV_enabled[game_object]) {
-                HSV hsv = hsv_unpack(objects.main_col_HSV[game_object]);
-                col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
+                hidx = objects.main_col_HSV_idx[game_object];
             } else if (is_detail && objects.detail_col_HSV_enabled[game_object]) {
-                HSV hsv = hsv_unpack(objects.detail_col_HSV[game_object]);
-                col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
+                hidx = objects.detail_col_HSV_idx[game_object];
             } else if (is_detail && objects.main_col_HSV_enabled[game_object] &&
                        !obj_has_main(&game_objects[objects.id[game_object]])) {
                 // detail-only objects (e.g. 2.1 gradients 1888) store their HSV in main_col_HSV (keys 41/43)
-                HSV hsv = hsv_unpack(objects.main_col_HSV[game_object]);
-                col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
+                hidx = objects.main_col_HSV_idx[game_object];
             } else if (!is_detail && objects.detail_col_HSV_enabled[game_object]) {
-                HSV hsv = hsv_unpack(objects.detail_col_HSV[game_object]);
+                hidx = objects.detail_col_HSV_idx[game_object];
+            }
+            if (hidx) {
+                HSV hsv = hsv_unpack(objects.hsv_pool[hidx - 1]);
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             }
         }
@@ -1163,6 +1175,10 @@ void spawn_object_at(
     // one look per object, not one per sprite: same opacity for the parent,
     // its glow and its children, and the channels by type
     float obj_opacity = (float)get_obj_opacity(obj_game, objects.x[obj_game] - state.camera_x);
+    if (obj_opacity <= 0.f) {
+        objects.opacity[obj_game] = 0.f;
+        return;
+    }
     int base_channel = get_color_channel(COLOR_TYPE_BASE, obj_game, obj);
     int chan_of[COLOR_TYPE_ONLY_DETAIL + 1];
     for (int i = 0; i <= COLOR_TYPE_ONLY_DETAIL; i++) chan_of[i] = -2;
@@ -1433,7 +1449,11 @@ static uint32_t compute_sort_key(SpriteObject *s)
 
     // Blending makes zlayer one lower (matches gd3ds-2.1 / GD behavior)
     bool blending;
+#ifdef __PSP__
+    if (OBJ_HAS_MAIN(id) && OBJ_HAS_DETAIL(id)) {
+#else
     if (obj_has_main(game_obj) && obj_has_detail(game_obj)) {
+#endif
         bool blending_main = (objects.col_channel[obj] > 0 &&
             (channels[get_col_channel_index(objects.col_channel[obj])].blending ^ ((zlayer & 1) == 0)));
         bool blending_detail = (objects.detail_col_channel[obj] > 0 &&
@@ -1623,11 +1643,10 @@ float get_out_scale_fade(float x, int right_edge) {
 }
 
 // Some objects dont change opacity on fade transitions
-int get_obj_opacity(int obj, float x) {
+static int get_obj_opacity_from_fade(int obj, int opacity) {
 #ifdef __PSP__
     if (objects.obj_flags && (objects.obj_flags[obj] & OBJ_FLAG_DONT_FADE)) return 255;
 #endif
-    int opacity = obj_edge_fade(x, SCREEN_WIDTH / SCALE);
     bool blending;
 
     switch (objects.id[obj]) {
@@ -1668,6 +1687,13 @@ int get_obj_opacity(int obj, float x) {
     }
 
     return opacity;
+}
+
+int get_obj_opacity(int obj, float x) {
+#ifdef __PSP__
+    if (objects.obj_flags && (objects.obj_flags[obj] & OBJ_FLAG_DONT_FADE)) return 255;
+#endif
+    return get_obj_opacity_from_fade(obj, obj_edge_fade(x, SCREEN_WIDTH / SCALE));
 }
 
 // Handle complex fading transitions
@@ -2126,6 +2152,12 @@ void create_objects() {
                 bool fade_edge = (fade_val == 255 || fade_val == 0);
 
                 if (fade_edge) handle_special_fading(obj, calc_x, calc_y);
+#ifdef __PSP__
+                if (fade_val == 0 && get_obj_opacity_from_fade(obj, 0) == 0) {
+                    objects.opacity[obj] = 0.f;
+                    continue;
+                }
+#endif
                 int fade_x = 0;
                 int fade_y = 0;
 

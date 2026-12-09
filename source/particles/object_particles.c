@@ -34,6 +34,9 @@ static float get_object_particle_depth(int id) {
         case YELLOW_PAD:
         case BLUE_PAD:
         case PINK_PAD:
+#ifdef __PSP__
+        case RED_PAD:
+#endif
         case CUBE_PORTAL:
         case SHIP_PORTAL:
         case BALL_PORTAL:
@@ -345,6 +348,22 @@ void spawn_object_particles(int obj) {
                 }
             }
             break;
+#ifdef __PSP__
+        case RED_PAD:
+            if (!is_ps_already_loaded(obj)) {
+                index = load_object_particles(obj, &bump_effect, false);
+                if (index >= 0) {
+                    set_particle_color(&object_particle[index].ps.cfg, 1, 100 / 255.f, 0);
+
+                    object_particle[index].ps.cfg.angle = 180.f - (adjust_angle_y(objects.rotation[obj], objects.flippedV[obj]) + 90.f);
+
+                    object_particle[index].ps.emitterX = objects.x[obj];
+                    object_particle[index].ps.emitterY = objects.y[obj];
+                    object_particle[index].ps.posVarRotates = true;
+                }
+            }
+            break;
+#endif
         case YELLOW_GRAVITY_PORTAL:
             if (!is_ps_already_loaded(obj)) {
                 index = load_object_particles(obj, &portal_effect_01, false);

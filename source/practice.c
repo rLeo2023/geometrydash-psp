@@ -308,6 +308,7 @@ void handle_practice_mode() {
 
     if (((kDown & KEY_L) && !((kHeld & KEY_B) && settingsState.enableDebugBindings)) || (kDown & KEY_ZL)) {
         new_checkpoint();
+        pseudo_checkpoint_exists = false;
     }
 
     if (((kDown & KEY_R) && !((kHeld & KEY_B) && settingsState.enableDebugBindings)) || (kDown & KEY_ZR)) {

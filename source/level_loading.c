@@ -25,6 +25,7 @@
 #include "fonts/level_fonts.h"
 #ifdef __PSP__
 void psp_log_memory(const char *when);
+size_t psp_max_free_block(void);
 #endif
 
 ObjectsArray objects = { 0 };
@@ -966,14 +967,29 @@ static void ensure_hsv_arrays(void) {
     if (hsv_arena) return;
     size_t n = (size_t)(objects.count > 0 ? objects.count : 1);
     size_t a1 = (n + 3) & ~(size_t)3;
-    size_t ah = (n * sizeof(CompactHSV) + 3) & ~(size_t)3;
-    hsv_arena = calloc(1, 2 * a1 + 2 * ah);
+    size_t a2 = (n * 2 + 3) & ~(size_t)3;
+    hsv_arena = calloc(1, 2 * a1 + 2 * a2);
     if (!hsv_arena) return;
     u8 *p = (u8 *)hsv_arena;
-    objects.main_col_HSV_enabled   = (bool *)p;       p += a1;
-    objects.detail_col_HSV_enabled = (bool *)p;       p += a1;
-    objects.main_col_HSV           = (CompactHSV *)p; p += ah;
-    objects.detail_col_HSV         = (CompactHSV *)p;
+    objects.main_col_HSV_enabled   = (bool *)p; p += a1;
+    objects.detail_col_HSV_enabled = (bool *)p; p += a1;
+    objects.main_col_HSV_idx       = (u16 *)p;  p += a2;
+    objects.detail_col_HSV_idx     = (u16 *)p;
+}
+
+static u16 hsv_pool_add(HSV c) {
+    if (objects.hsv_pool_count >= 65535u) return 0;
+    if (objects.hsv_pool_count >= objects.hsv_pool_cap) {
+        u32 new_cap = objects.hsv_pool_cap ? objects.hsv_pool_cap * 2u : 256u;
+        if (new_cap > 65535u) new_cap = 65535u;
+        CompactHSV *np = realloc(objects.hsv_pool, new_cap * sizeof(CompactHSV));
+        if (!np) return 0;
+        objects.hsv_pool = np;
+        objects.hsv_pool_cap = new_cap;
+    }
+    objects.hsv_pool[objects.hsv_pool_count] = hsv_pack(c);
+    objects.hsv_pool_count++;
+    return (u16)objects.hsv_pool_count; // 1-based
 }
 #endif
 
@@ -1066,10 +1082,10 @@ void fill_object_data(int object, int key, GDValueType type, GDValue val) {
             if (type == GD_VAL_BOOL) { ensure_hsv_arrays(); if (objects.detail_col_HSV_enabled) objects.detail_col_HSV_enabled[object] = val.b; }
             break;
         case 43: // main_col_HSV
-            if (type == GD_VAL_HSV) { ensure_hsv_arrays(); if (objects.main_col_HSV) objects.main_col_HSV[object] = hsv_pack(val.hsv); }
+            if (type == GD_VAL_HSV) { ensure_hsv_arrays(); if (objects.main_col_HSV_idx) objects.main_col_HSV_idx[object] = hsv_pool_add(val.hsv); }
             break;
         case 44: // detail_col_HSV
-            if (type == GD_VAL_HSV) { ensure_hsv_arrays(); if (objects.detail_col_HSV) objects.detail_col_HSV[object] = hsv_pack(val.hsv); }
+            if (type == GD_VAL_HSV) { ensure_hsv_arrays(); if (objects.detail_col_HSV_idx) objects.detail_col_HSV_idx[object] = hsv_pool_add(val.hsv); }
             break;
         case 64: // Don't Fade
             if (type == GD_VAL_BOOL && val.b && objects.obj_flags) objects.obj_flags[object] |= OBJ_FLAG_DONT_FADE;
@@ -1346,7 +1362,10 @@ void free_arrays() {
     if (objects_arena) { free(objects_arena); objects_arena = NULL; }
     if (hsv_arena)     { free(hsv_arena);     hsv_arena = NULL; }
     objects.main_col_HSV_enabled = objects.detail_col_HSV_enabled = NULL;
-    objects.main_col_HSV = objects.detail_col_HSV = NULL;
+    free(objects.hsv_pool);
+    objects.hsv_pool = NULL;
+    objects.hsv_pool_count = objects.hsv_pool_cap = 0;
+    objects.main_col_HSV_idx = objects.detail_col_HSV_idx = NULL;
     objects.random = NULL;
     objects.id = NULL;
     objects.x = objects.y = objects.rotation = NULL;
@@ -1648,8 +1667,29 @@ int parse_string(const char *levelString) {
 
     printf("%d\n", objectCount);
 
+#ifdef __PSP__
+    // Safe RAM guard (especially for PSP-1000 / 24 MB user RAM):
+    // Probe the actual malloc heap (psp_max_free_block), not kernel memory,
+    // and refuse to allocate if the level's estimated footprint won't fit.
+    {
+        size_t est_bytes = (size_t)totalCount * 95u + 1536u * 1024u;
+        size_t max_free = psp_max_free_block();
+        if (max_free < est_bytes) {
+            output_log("Level too large for available RAM: %d objs (est %u KB, max free %u KB)\n",
+                       totalCount, (unsigned)(est_bytes / 1024u), (unsigned)(max_free / 1024u));
+            free(sections); free(section_buf);
+            return 4;
+        }
+    }
+#endif
+
     if (!init_arrays(totalCount)) {
         output_log("Failed to allocate object array\n");
+#ifdef __PSP__
+        free(sections); free(section_buf);
+#else
+        free_string_array(sections, sectionCount);
+#endif
         return 4;
     }
 
