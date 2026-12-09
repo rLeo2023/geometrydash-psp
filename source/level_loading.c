@@ -23,6 +23,9 @@
 #include "player/collision.h"
 #include "triggers_v2.h"
 #include "fonts/level_fonts.h"
+#ifdef __PSP__
+void psp_log_memory(const char *when);
+#endif
 
 ObjectsArray objects = { 0 };
 
@@ -1917,11 +1920,21 @@ void load_level_info(char *data, char *level_string) {
 
 int load_level(char *path) {
     size_t out;
+#ifdef __PSP__
+    psp_log_memory("load start");
+#endif
     char *level = read_file(path, &out);
     if (!level) return 1;
 
     char *data = decompress_level(level);
-    if (!data) return 2;
+    if (!data) {
+        // don't leak the file (a failed open left the heap smaller each time)
+        free(level);
+#ifdef __PSP__
+        psp_log_memory("load failed (decompress)");
+#endif
+        return 2;
+    }
 
     // Get level starting colors
     char *metaStr = get_metadata_value(data, "kS38");
@@ -1942,7 +1955,15 @@ int load_level(char *path) {
     free(data);
     free(metaStr);
 
-    if (returned) return returned;
+    if (returned) {
+        // free the half-built level, so opening another one starts clean
+        free(level);
+        unload_level();
+#ifdef __PSP__
+        psp_log_memory("load failed (parse)");
+#endif
+        return returned;
+    }
     
     free(level);
 
@@ -1980,6 +2001,9 @@ int load_level(char *path) {
     C2D_SpriteFromSheet(&sprite_templates[17].child_templates[0], spriteSheet, current_pulserod_ball_image);
     C2D_SpriteSetCenter(&sprite_templates[17].child_templates[0], 0.5f, 0.5f);
 
+#ifdef __PSP__
+    psp_log_memory("level loaded");
+#endif
     return 0;
 }
 
@@ -2026,6 +2050,9 @@ void unload_level() {
         free(colorChannels);
         colorChannels = NULL;
     }
+#ifdef __PSP__
+    psp_log_memory("level unloaded");
+#endif
 }
 
 char *get_level_name(char *data_ptr) {

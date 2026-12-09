@@ -215,8 +215,9 @@ void profile_init(void) {
     ui_screen_open(&screen, ANIM_ZOOM);
     yes_exit = false;
 
-    // the robot icon draws from this sheet, as in the icon kit
+    // the robot and spider icons draw from their sheets, as in the icon kit
     robots_sheet_need(true);
+    spiders_sheet_need(true);
 
     name_label = (UILabel *) ui_get_element_by_tag(&screen, "profile_name");
     set_profile_name(name_label, settingsState.player_name);
@@ -240,15 +241,15 @@ void profile_init(void) {
         set_stat_value(value, &stats[i]);
     }
 
-    static const int gamemodes[6] = {
+    static const int gamemodes[7] = {
         GAMEMODE_PLAYER, GAMEMODE_SHIP, GAMEMODE_PLAYER_BALL,
-        GAMEMODE_BIRD, GAMEMODE_DART, ROBOT
+        GAMEMODE_BIRD, GAMEMODE_DART, ROBOT, SPIDER
     };
-    static const char *tags[6] = {
-        "picon0", "picon1", "picon2", "picon3", "picon4", "picon5"
+    static const char *tags[7] = {
+        "picon0", "picon1", "picon2", "picon3", "picon4", "picon5", "picon6"
     };
 
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 7; i++) {
         UIIcon *icon = (UIIcon *) ui_get_element_by_tag(&screen, tags[i]);
         if (!icon) continue;
         ui_icon_set_gamemode_index(icon, gamemodes[i], *current_icons[gamemodes[i]]);
@@ -261,6 +262,7 @@ int profile_loop(void) {
     if (yes_exit) {
         ui_unload_screen(&screen);
         robots_sheet_need(false);
+        spiders_sheet_need(false);
         return true;
     }
 

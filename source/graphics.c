@@ -2059,9 +2059,14 @@ void create_objects() {
     int cam_sx = (int)((state.camera_x) / SECTION_SIZE);
     int cam_sy = (int)((state.camera_y - LEVEL_Y_OFFSET) / SECTION_SIZE);
     u64 start = svcGetSystemTick();
-    // Create sprites
+    // Create sprites (2-section margin so large scaled deco/bossfight pieces aren't clipped early)
+#ifdef __PSP__
+    for (int x = -2; x <= width + 1; x++) {
+        for (int y = -2; y <= height + 1; y++) {
+#else
     for (int x = -1; x <= width; x++) {
         for (int y = -1; y <= height; y++) {
+#endif
             int sx = cam_sx + x;
             int sy = cam_sy + y;
             if (sx < 0) continue;

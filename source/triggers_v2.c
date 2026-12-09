@@ -354,6 +354,31 @@ static void py_sample(float dt) {
     }
 }
 
+static void follow_ref_pos(int ref, int target, float *ox, float *oy) {
+    float x = has_rotations && rot_dx ? rot_dx[ref] : 0.f;
+    float y = has_rotations && rot_dy ? rot_dy[ref] : 0.f;
+    int tref = group_first_obj(target);
+    if (og_start && og_count && og_data && ref >= 0 && ref < nobjs) {
+        for (int i = 0; i < og_count[ref]; i++) {
+            int g = og_data[og_start[ref] + i];
+            if (g <= 0 || g >= MAX_GROUP) continue;
+            // skip groups shared with target so shared lock_x (e.g. Future Funk 62%) isn't double-counted
+            bool shared = false;
+            if (tref >= 0 && tref < nobjs) {
+                for (int j = 0; j < og_count[tref]; j++) {
+                    if (og_data[og_start[tref] + j] == g) { shared = true; break; }
+                }
+            }
+            if (!shared) {
+                x += st.groups[g].dx;
+                y += st.groups[g].dy;
+            }
+        }
+    }
+    *ox = x;
+    *oy = y;
+}
+
 // gd3ds's uploadToFollowBuffer / uploadToFollowPlayerYBuffer
 static void follow_start(const Trig *t, int obj, bool player_y) {
     int slot = -1;
@@ -383,8 +408,8 @@ static void follow_start(const Trig *t, int obj, bool player_y) {
         if (ref < 0 || group_first_obj(t->target) < 0) return;
         // psp_log("FOLLOW obj %d group %d -> follow %d xmod %.2f ymod %.2f dur %.2f\n",
         //         obj, t->target, t->follow_group, t->x_mod, t->y_mod, objects.trig_duration[obj]);
-        float fx = st.groups[t->follow_group].dx + (has_rotations && rot_dx ? rot_dx[ref] : 0.f);
-        float fy = st.groups[t->follow_group].dy + (has_rotations && rot_dy ? rot_dy[ref] : 0.f);
+        float fx, fy;
+        follow_ref_pos(ref, t->target, &fx, &fy);
         st.follows[slot] = (Follow){
             .active = true, .target = t->target, .follow_group = t->follow_group, .ref_obj = ref,
             .x_mod = t->x_mod, .y_mod = t->y_mod,
@@ -410,6 +435,8 @@ static void run_follows(float dt) {
         // group 720 at Y=1065/1005/1155/1170) all track player.y instead of keeping a fixed offset
         float sp = b->speed > 1.f ? 1.f : b->speed;
         float cap = b->max_speed > 0.f ? b->max_speed * dt : 0.f;
+        float ref_d = 0.f;
+        bool ref_set = false;
         for (int k = gm_start[g]; k < gm_start[g + 1]; k++) {
             int o = gm_data[k];
             if (is_trigger_obj(o)) continue;
@@ -418,12 +445,14 @@ static void run_follows(float dt) {
                 if (d > cap) d = cap;
                 else if (d < -cap) d = -cap;
             }
+            if (!ref_set) { ref_d = d; ref_set = true; }
             if (d != 0.f) {
                 float ox = objects.x[o], oy = objects.y[o];
                 objects.y[o] += d;
                 move_object_section(o, ox, oy);
             }
         }
+        st.groups[g].dy += ref_d;
         b->t_run += dt;
         if (b->seconds > 0.f && b->t_run >= b->seconds) b->active = false;
     }
@@ -432,11 +461,8 @@ static void run_follows(float dt) {
         if (!b->active) continue;
         int ref = b->ref_obj;
         if (ref < 0 || ref >= nobjs || b->follow_group == 0 || b->follow_group >= MAX_GROUP) { b->active = false; continue; }
-        // Track follow_group's own offset (+ rotation of ref), NOT objects.x[ref]:
-        // if ref also belongs to a shared lock_x group (e.g. Future Funk 62% group 637
-        // shared by 638/639 and 641/642), measuring objects.x[ref] double-counts lock_x!
-        float cur_x = st.groups[b->follow_group].dx + (has_rotations && rot_dx ? rot_dx[ref] : 0.f);
-        float cur_y = st.groups[b->follow_group].dy + (has_rotations && rot_dy ? rot_dy[ref] : 0.f);
+        float cur_x, cur_y;
+        follow_ref_pos(ref, b->target, &cur_x, &cur_y);
         float ddx = (cur_x - b->last_x) * b->x_mod;
         float ddy = (cur_y - b->last_y) * b->y_mod;
         b->last_x = cur_x;
@@ -839,7 +865,28 @@ static void place_objects(void) {
     }
 }
 
+static float group_step_dy[MAX_GROUP];
+static float last_step_dt = 0.f;
+
+float trig2_obj_dy(int obj) {
+    if (!og_start || !og_data || obj < 0 || obj >= nobjs) return 0.f;
+    float dy = 0.f;
+    for (int i = og_start[obj]; i < og_start[obj + 1]; i++) {
+        int g = og_data[i];
+        if (g > 0 && g < MAX_GROUP) dy += group_step_dy[g];
+    }
+    return dy;
+}
+
+float trig2_obj_vy(int obj) {
+    if (last_step_dt <= 0.f) return 0.f;
+    float dt = last_step_dt > (1.f / 60.f) ? (1.f / 60.f) : last_step_dt;
+    return trig2_obj_dy(obj) / dt;
+}
+
 void trig2_reset(void) {
+    memset(group_step_dy, 0, sizeof(group_step_dy));
+    last_step_dt = 0.f;
     int max_group = st.max_group;
     memset(&st, 0, sizeof(st));
     st.max_group = max_group;
@@ -863,6 +910,7 @@ static void move_group(int g, float dx, float dy) {
     if ((!dx && !dy) || g <= 0 || g >= MAX_GROUP || !gm_data) return;
     st.groups[g].dx += dx;
     st.groups[g].dy += dy;
+    group_step_dy[g] += dy;
     for (int i = gm_start[g]; i < gm_start[g + 1]; i++) {
         int o = gm_data[i];
         if (is_trigger_obj(o)) continue;
@@ -915,10 +963,24 @@ static void rotate_group(int g, int center, float ddeg, bool lock_rotation) {
         rot_dx[o] += nx - ox;
         rot_dy[o] += ny - oy;
         if (!lock_rotation) {
+            float old_rot = objects.rotation[o];
             objects.rotation[o] += ddeg;
             rot_ang[o] += ddeg;
             if (objects.rotation[o] > 360.f || objects.rotation[o] < -360.f)
                 objects.rotation[o] = fmodf(objects.rotation[o], 360.f);
+            // a solid block's box turns with it: width/height were set once at
+            // load for its first rotation (same rule as there), so swap them
+            // when the turn crosses it, keeping any scale
+            const ObjectHitbox *hb = game_objects[objects.id[o]].hitbox;
+            if (hb && hb->collision_type == HITBOX_SOLID && hb->type != COLLISION_SLOPE) {
+                bool was = (int)fabsf(old_rot) % 180 != 0;
+                bool now = (int)fabsf(objects.rotation[o]) % 180 != 0;
+                if (was != now) {
+                    float w = objects.width[o];
+                    objects.width[o] = objects.height[o];
+                    objects.height[o] = w;
+                }
+            }
         }
         move_object_section(o, ox, oy);
     }
@@ -1344,6 +1406,8 @@ void trig2_player_teleported(void) {
 }
 
 void trig2_update(float dt) {
+    memset(group_step_dy, 0, sizeof(group_step_dy));
+    last_step_dt = dt;
     float pdx = state.player.x - st.player_x;
     float pdy = state.player.y - st.player_y;
     st.player_x = state.player.x;
@@ -1630,8 +1694,8 @@ void trig2_object_color(int obj, int col_type, Color *color, float *opacity) {
         for (int i = 0; i < st.npulses; i++) {
             const Pulse *p = &st.pulses[i];
             if (!p->active || p->target_type != 1 || p->target != g) continue;
-            bool is_main = col_type == COLOR_TYPE_BASE;
-            bool is_detail = col_type == COLOR_TYPE_DETAIL;
+            bool is_main = (col_type == COLOR_TYPE_BASE || col_type == COLOR_TYPE_WHITE);
+            bool is_detail = (col_type == COLOR_TYPE_DETAIL || col_type == COLOR_TYPE_ONLY_DETAIL);
             if (p->main_only && !is_main) continue;
             if (p->detail_only && !is_detail) continue;
             if (!p->main_only && !p->detail_only && !is_main && !is_detail) continue;

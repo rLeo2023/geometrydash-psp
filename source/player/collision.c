@@ -135,37 +135,37 @@ const float spider_jump_heights[SPEED_COUNT][JUMP_TYPES_COUNT][2] = {
     }
 };
 
-// GD 2.1's robot jump table (RED_ORB scaled 0.95x cube for PSP's cube gravity on robot)
+// GD 2.1's robot jump table (YELLOW_ORB/GREEN_ORB & RED_ORB matched to cube arc height with 0.9x gravity: sqrt(0.9) * cube)
 const float robot_jump_heights[SPEED_COUNT][JUMP_TYPES_COUNT][2] = {
     { // SLOW
-    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {516.132, 412.9056},
+    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {544.05, 435.24},
     /* BLUE PAD   */ {-345.6, -276.48}, /* BLUE ORB   */ {-229.392, -183.519},
-    /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {412.938, 330.372},
-    /* RED ORB    */ {752.00, 601.60},  /* RED PAD    */ {1080, 864},
+    /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {412.884, 330.318},
+    /* RED ORB    */ {750.79, 600.63},  /* RED PAD    */ {1080, 864},
     },
     { // NORMAL
-    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {543.348, 434.6784},
+    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {572.74, 458.19},
     /* BLUE PAD   */ {-345.6, -276.48}, /* BLUE ORB   */ {-241.488, -193.185},
     /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {434.7, 347.76},
-    /* RED ORB    */ {791.48, 633.18},  /* RED PAD    */ {1080, 864},
+    /* RED ORB    */ {790.38, 632.30},  /* RED PAD    */ {1080, 864},
     },
     { // FAST
-    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {555.012, 444.0096},
+    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {585.03, 468.03},
     /* BLUE PAD   */ {-345.6, -276.48}, /* BLUE ORB   */ {-246.672, -197.343},
     /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {443.988, 355.212},
-    /* RED ORB    */ {808.47, 646.77},  /* RED PAD    */ {1080, 864},
+    /* RED ORB    */ {807.35, 645.88},  /* RED PAD    */ {1080, 864},
     },
     { // FASTER
-    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {545.778, 436.6224},
+    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {575.30, 460.24},
     /* BLUE PAD   */ {-345.6, -276.48}, /* BLUE ORB   */ {-242.568, -194.049},
     /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {436.644, 349.272},
-    /* RED ORB    */ {795.02, 636.01},  /* RED PAD    */ {1080, 864},
+    /* RED ORB    */ {793.92, 635.13},  /* RED PAD    */ {1080, 864},
     },
     { // FASTEST
-    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {545.778, 436.6224},
+    /* YELLOW PAD */ {864, 691.2},      /* YELLOW ORB */ {575.30, 460.24},
     /* BLUE PAD   */ {-345.6, -276.48}, /* BLUE ORB   */ {-242.568, -194.049},
     /* PINK PAD   */ {561.6, 449.28},   /* PINK ORB   */ {436.644, 349.272},
-    /* RED ORB    */ {795.02, 636.01},  /* RED PAD    */ {1080, 864},
+    /* RED ORB    */ {793.92, 635.13},  /* RED PAD    */ {1080, 864},
     }
 };
 
@@ -499,6 +499,17 @@ void apply_pending_teleport(Player *player) {
 
 // Handle collision with special objects (orbs, pads, portals)
 void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) {
+    // an orb that stays on the player (MOVE following it) can be clicked again:
+    // every fresh press re-arms it, as in the original
+    if (state.input.pressedJump && GET_ACTIVATED(obj)) {
+        switch (objects.id[obj]) {
+            case YELLOW_ORB: case PINK_ORB: case GREEN_ORB: case RED_ORB:
+            case BLACK_ORB: case DASH_ORB: case GRAVITY_DASH_ORB: case BLUE_ORB:
+                SET_ACTIVATED(obj, false);
+                break;
+            default: break;
+        }
+    }
     switch (objects.id[obj]) {
         case YELLOW_PAD:
             if (!GET_ACTIVATED(obj)) {
@@ -604,7 +615,6 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
 #ifdef __PSP__
                 // the robot's yellow orb jump is 0.9 of the cube's (wiidash's table)
                 if (player->robot && player->gamemode == GAMEMODE_PLAYER) {
-                    player->vel_y *= 0.9f;
                     player->robot_boost = 0;
                     player->robot_anim = ROBOT_ANIM_JUMP_START;
                     player->robot_anim_t = 0;
@@ -675,7 +685,6 @@ void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) 
                 player->vel_y = jump_vel(player, JUMP_YELLOW_ORB);
                 if (player->gamemode == GAMEMODE_SHIP) player->vel_y *= 0.7f;
                 if (player->robot && player->gamemode == GAMEMODE_PLAYER) {
-                    player->vel_y *= 0.9f;
                     player->robot_boost = 0;
                     player->robot_anim = ROBOT_ANIM_JUMP_START;
                     player->robot_anim_t = 0;
@@ -1743,6 +1752,9 @@ void handle_collision(Player *player, int obj, const ObjectHitbox *hitbox) {
 
             // This is equal to using the old player y position (a frame of snap leeway)
             clip += fabsf(player->vel_y) * STEPS_DT;
+#ifdef __PSP__
+            if (player->dashing) clip += fabsf(player->vel_x * player->dash_slope) * STEPS_DT;
+#endif
 
             
             if (player->gravObj_id >= 0 && GET_HITBOX_COUNTER(player->gravObj_id) == 1) {
@@ -1758,9 +1770,21 @@ void handle_collision(Player *player, int obj, const ObjectHitbox *hitbox) {
             }
 
             bool safeZone = player->mini && ((obj_gravTop(player, obj) - gravBottom(player) <= clip) || (gravTop(player) - obj_gravBottom(player, obj) <= clip));
+#ifdef __PSP__
+            bool dashUp = player->dashing && grav(player, player->dash_slope) > 0.f;
+            bool dashDown = player->dashing && grav(player, player->dash_slope) < 0.f;
+            bool dashCeilSafe = dashUp && player->gamemode != GAMEMODE_PLAYER && player->gamemode != GAMEMODE_DART &&
+                (gravTop(player) - obj_gravBottom(player, obj) <= clip + 20.f);
+            bool dashFloorSafe = dashDown && player->gamemode != GAMEMODE_PLAYER && player->gamemode != GAMEMODE_DART &&
+                (obj_gravTop(player, obj) - gravBottom(player) <= clip + 20.f);
+#endif
             
             // Check collision with internal hitbox
+#ifdef __PSP__
+            if ((player->gamemode == GAMEMODE_DART || (!gravSnap && !safeZone && !dashCeilSafe && !dashFloorSafe)) && intersect(
+#else
             if ((player->gamemode == GAMEMODE_DART || (!gravSnap && !safeZone)) && intersect(
+#endif
                 player->x, player->y, internal.width, internal.height, 0,
                 objects.x[obj], objects.y[obj], HB_W(hitbox, obj), HB_H(hitbox, obj), objects.rotation[obj]
             )) {
@@ -1841,7 +1865,7 @@ void handle_collision(Player *player, int obj, const ObjectHitbox *hitbox) {
 
             // Check snap for player bottom
 #ifdef __PSP__
-            if (obj_gravTop(player, obj) - bottom <= clip && player->vel_y <= 0 &&
+            if (obj_gravTop(player, obj) - bottom <= (dashFloorSafe ? clip + 20.f : clip) && player->vel_y <= 0 &&
                 (player->gamemode != GAMEMODE_DART || player->allow_dart_slide || player->touch_d > 0.f)) {
 #else
             if (obj_gravTop(player, obj) - bottom <= clip && player->vel_y <= 0 && player->gamemode != GAMEMODE_DART) {
@@ -1877,7 +1901,11 @@ void handle_collision(Player *player, int obj, const ObjectHitbox *hitbox) {
                 }
                 // Behave normally
                 if (player->gamemode != GAMEMODE_PLAYER || gravSnap) {
+#ifdef __PSP__
+                    if (((gravTop(player) - obj_gravBottom(player, obj) <= (dashCeilSafe ? clip + 20.f : clip) && player->vel_y >= 0) || gravSnap)) {
+#else
                     if (((gravTop(player) - obj_gravBottom(player, obj) <= clip && player->vel_y >= 0) || gravSnap)) {
+#endif
                         if (!gravSnap) player->on_ceiling = true;
                         else player->vel_y = 0;
                         player->inverse_rotation = false;

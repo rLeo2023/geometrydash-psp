@@ -158,8 +158,11 @@ extern int psp_rot_probe;
 void restore_checkpoint() {
     // If auto checkpoints and flying gamemode, remove the pseudo checkpoint
     if (settingsState.autoCheckpoints && player_gamemode_is_flying(&state.old_player) && pseudo_checkpoint_exists) {
-        if (checkpoint_count > 1 && checkpoint_pointer-- == 0) {
-            checkpoint_pointer = MAX_CHECKPOINTS - 1;
+        if (checkpoint_count > 1) {
+            checkpoint_count--;
+            if (checkpoint_pointer-- == 0) {
+                checkpoint_pointer = MAX_CHECKPOINTS - 1;
+            }
         }
         pseudo_checkpoint_exists = false;
     }

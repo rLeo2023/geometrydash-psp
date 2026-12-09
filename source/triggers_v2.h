@@ -58,6 +58,9 @@ bool trig2_get_toggle(int obj, int *group, bool *activate, bool *spawn_only_flag
 float trig2_orig_y(int obj);
 // custom saw rotation speed (key 97) / disable rotation (key 98)
 bool trig2_rot_override(int obj, float *speed_out);
+// vertical velocity (units/sec) and last-step dy of an object from MOVE triggers
+float trig2_obj_vy(int obj);
+float trig2_obj_dy(int obj);
 
 // practice.c: the groups' state in a checkpoint
 void *trig2_save(void);

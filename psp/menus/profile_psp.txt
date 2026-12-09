@@ -30,14 +30,15 @@ image x=196 y=83 id=401 scale=0.45
 label x=240 y=83 text="0" font=2 scale=0.45 align=RIGHT tag="v_demons"
 image x=252 y=83 id=53 scale=0.75
 
-# the six game modes on GD's brown panel (the code gives it its sprite)
+# the seven game modes on GD's brown panel (the code gives it its sprite)
 image x=160 y=116 id=0 sheet=1 scale=1 tag="panel_icons"
-icon x=74 y=116 gamemode=0 id=1 scale=0.62 tag="picon0"
-icon x=108 y=116 gamemode=1 id=1 scale=0.62 tag="picon1"
-icon x=142 y=116 gamemode=2 id=1 scale=0.62 tag="picon2"
-icon x=176 y=116 gamemode=3 id=1 scale=0.62 tag="picon3"
-icon x=210 y=116 gamemode=4 id=1 scale=0.62 tag="picon4"
-icon x=244 y=116 gamemode=6 id=1 scale=0.62 tag="picon5"
+icon x=73 y=116 gamemode=0 id=1 scale=0.56 tag="picon0"
+icon x=102 y=116 gamemode=1 id=1 scale=0.56 tag="picon1"
+icon x=131 y=116 gamemode=2 id=1 scale=0.56 tag="picon2"
+icon x=160 y=116 gamemode=3 id=1 scale=0.56 tag="picon3"
+icon x=189 y=116 gamemode=4 id=1 scale=0.56 tag="picon4"
+icon x=218 y=116 gamemode=6 id=1 scale=0.56 tag="picon5"
+icon x=247 y=116 gamemode=7 id=1 scale=0.56 tag="picon6"
 
 # the stats with no icon of their own, in the comments' box
 image x=160 y=158 id=0 sheet=1 scale=1 tag="panel_texts"

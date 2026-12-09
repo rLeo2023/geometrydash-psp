@@ -269,6 +269,8 @@ void cube_gamemode(Player *player) {
     if (player->on_ground) {
         MotionTrail_StopStroke(trail);
         update_rotation_direction(player);
+    } else {
+        player->carry_vy = 0.f;
     }
 
     bool should_coyote = (state.dual || player->upside_down) && state.input.holdJump && player->coyote_frames < 10;
@@ -296,6 +298,7 @@ void cube_gamemode(Player *player) {
         } else {
             // Normal jump
             set_p_velocity(player, cube_jump_heights[state.speed], state.old_input.holdJump);
+            player->carry_vy = 0.f;
         }
 #ifdef __PSP__
         if (player->robot) {
@@ -934,11 +937,14 @@ void spider_gamemode(Player *player) {
     drag_particles[state.current_player].scale = (player->mini ? 0.6f : 1.0f);
     drag_particles[state.current_player].cfg.sourcePositionVariancey = 0;
 
+    bool came_from_black_orb = (player->last_orb_pressed >= 0 && objects.id[player->last_orb_pressed] == BLACK_ORB);
+
     if ((player->slope_data.slope_id >= 0 || player->on_ground) &&
-        (state.input.holdJump && player->buffering_state == BUFFER_READY)) {
+        (state.input.holdJump && (player->buffering_state == BUFFER_READY || came_from_black_orb)) && !player->dashing) {
         spider_test_jump(player, false);
         player->buffering_state = BUFFER_END;
         player->jumped = true;
+        player->last_orb_pressed = -1;
     }
 
     if (!player->on_ground && player->vel_y < 0 && player->spider_anim != SPIDER_ANIM_FALL) {

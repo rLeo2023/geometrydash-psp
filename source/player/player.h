@@ -151,6 +151,10 @@ typedef struct {
     float touch_d, touch_h;  // seconds left (survives object check ordering, wiiu-style)
     bool holding_jump_cancelled; // J/S: a held jump stops working this frame
     bool velocity_uncapped;  // GD 2.1: red/black orbs & red pads bypass ship/ufo vel cap
+    float platform_velocity;
+    float last_platform_velocity;
+    int collided_block;
+    float carry_vy;          // Wii U: upward speed of moving block carrying the player
 #endif
 
     int rotation_direction;
