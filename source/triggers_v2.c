@@ -775,17 +775,33 @@ void trig2_level_loaded(void) {
     }
 
     free(orig_rot); free(rot_dx); free(rot_dy); free(rot_ang);
-    orig_rot = malloc(sizeof(float) * nobjs);
-    rot_dx = calloc(nobjs, sizeof(float));
-    rot_dy = calloc(nobjs, sizeof(float));
-    rot_ang = calloc(nobjs, sizeof(float));
-    if (orig_rot && rot_dx && rot_dy && rot_ang) {
-        memcpy(orig_rot, objects.rotation, sizeof(float) * nobjs);
-    } else {
-        free(orig_rot); orig_rot = NULL;
-        free(rot_dx); rot_dx = NULL;
-        free(rot_dy); rot_dy = NULL;
-        free(rot_ang); rot_ang = NULL;
+    orig_rot = rot_dx = rot_dy = rot_ang = NULL;
+    if (has_rotations) {
+        orig_rot = malloc(sizeof(float) * nobjs);
+        rot_dx = calloc(nobjs, sizeof(float));
+        rot_dy = calloc(nobjs, sizeof(float));
+        rot_ang = calloc(nobjs, sizeof(float));
+        if (orig_rot && rot_dx && rot_dy && rot_ang) {
+            memcpy(orig_rot, objects.rotation, sizeof(float) * nobjs);
+        } else {
+            free(orig_rot); orig_rot = NULL;
+            free(rot_dx); rot_dx = NULL;
+            free(rot_dy); rot_dy = NULL;
+            free(rot_ang); rot_ang = NULL;
+            has_rotations = false;
+        }
+    }
+    // Cache is_trigger_obj in obj_flags bit 2 so move_group/rotate_group/run_follows
+    // don't recompute 4 function calls per object every frame
+    if (objects.obj_flags) {
+        for (int o = 0; o < nobjs; o++) {
+            int id = objects.id[o];
+            bool is_t = true;
+            if (objects.touch_triggered && objects.touch_triggered[o]) is_t = false;
+            else if (id == TEXT_OBJECT || id == COUNTER_LABEL || id == 1594 || is_collectable_obj(id) || id == COLLISION_BLOCK) is_t = false;
+            else is_t = is_color_trigger(id) || trig2_spawn_only(o) || has_params(id) || trig2_is_trigger(o);
+            if (is_t) objects.obj_flags[o] |= OBJ_FLAG_IS_TRIGGER;
+        }
     }
 
     trig2_reset();
@@ -819,18 +835,11 @@ void trig2_free(void) {
 
 bool trig2_is_trigger(int obj);
 bool trig2_spawn_only(int obj);
-static bool is_trigger_obj(int obj) {
+static inline bool is_trigger_obj(int obj) {
+    if (objects.obj_flags) return (objects.obj_flags[obj] & OBJ_FLAG_IS_TRIGGER) != 0;
     int id = objects.id[obj];
-    // Touch-triggered triggers (key 11=1) move and rotate with their groups
-    // (e.g. Future Funk 0-4% pulse triggers attached to moving platforms).
     if (objects.touch_triggered && objects.touch_triggered[obj]) return false;
-    // (a text and a counter label have no sprite either, but they move:
-    // graphics.c draws them. Without the label here, Fingerdash's counter
-    // stayed up where the level put it while the "/ 10" beside it dropped
-    // with the group, so it was drawn above the screen and never showed)
     if (id == TEXT_OBJECT || id == COUNTER_LABEL || id == 1594 /* TOGGLE_ORB */ || is_collectable_obj(id) || id == COLLISION_BLOCK) return false;
-    // Skip only real triggers (by ID/type), not visual objects that happen
-    // to have no base texture (e.g. 2.1 gradient objects).
     return is_color_trigger(id) || trig2_spawn_only(obj) || has_params(id) || trig2_is_trigger(obj);
 }
 

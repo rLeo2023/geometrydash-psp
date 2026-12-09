@@ -1008,7 +1008,7 @@ static bool set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
         if (base == 0) c = (Color){ 0, 0, 0 };
         else if (base > 0 && base != CHANNEL_V2_LIGHTER) c = channels[get_col_channel_index(base)].color;
         if (objects.main_col_HSV_enabled && objects.main_col_HSV_enabled[vo->obj]) {
-            HSV hsv = objects.main_col_HSV[vo->obj];
+            HSV hsv = hsv_unpack(objects.main_col_HSV[vo->obj]);
             c = col_apply_hsv(c, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
         }
         col.color.r = (c.r + 255) / 2;
@@ -1028,19 +1028,19 @@ static bool set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
         bool is_detail = (vo->col_type == COLOR_TYPE_DETAIL || vo->col_type == COLOR_TYPE_ONLY_DETAIL);
         if (objects.main_col_HSV_enabled && objects.detail_col_HSV_enabled) {
             if (!is_detail && objects.main_col_HSV_enabled[game_object]) {
-                HSV hsv = objects.main_col_HSV[game_object];
+                HSV hsv = hsv_unpack(objects.main_col_HSV[game_object]);
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             } else if (is_detail && objects.detail_col_HSV_enabled[game_object]) {
-                HSV hsv = objects.detail_col_HSV[game_object];
+                HSV hsv = hsv_unpack(objects.detail_col_HSV[game_object]);
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             } else if (is_detail && objects.main_col_HSV_enabled[game_object] &&
                        !obj_has_main(&game_objects[objects.id[game_object]])) {
                 // detail-only objects (e.g. 2.1 gradients 1888) store their HSV in main_col_HSV (keys 41/43)
-                HSV hsv = objects.main_col_HSV[game_object];
+                HSV hsv = hsv_unpack(objects.main_col_HSV[game_object]);
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             } else if (!is_detail && objects.detail_col_HSV_enabled[game_object]) {
                 // stars and similar base objects whose level data set the detail HSV
-                HSV hsv = objects.detail_col_HSV[game_object];
+                HSV hsv = hsv_unpack(objects.detail_col_HSV[game_object]);
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             }
         }
@@ -1074,18 +1074,18 @@ static bool set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
         if (objects.main_col_HSV_enabled && objects.detail_col_HSV_enabled) {
             bool is_detail = (vo->col_type == COLOR_TYPE_DETAIL || vo->col_type == COLOR_TYPE_ONLY_DETAIL);
             if (!is_detail && objects.main_col_HSV_enabled[game_object]) {
-                HSV hsv = objects.main_col_HSV[game_object];
+                HSV hsv = hsv_unpack(objects.main_col_HSV[game_object]);
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             } else if (is_detail && objects.detail_col_HSV_enabled[game_object]) {
-                HSV hsv = objects.detail_col_HSV[game_object];
+                HSV hsv = hsv_unpack(objects.detail_col_HSV[game_object]);
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             } else if (is_detail && objects.main_col_HSV_enabled[game_object] &&
                        !obj_has_main(&game_objects[objects.id[game_object]])) {
                 // detail-only objects (e.g. 2.1 gradients 1888) store their HSV in main_col_HSV (keys 41/43)
-                HSV hsv = objects.main_col_HSV[game_object];
+                HSV hsv = hsv_unpack(objects.main_col_HSV[game_object]);
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             } else if (!is_detail && objects.detail_col_HSV_enabled[game_object]) {
-                HSV hsv = objects.detail_col_HSV[game_object];
+                HSV hsv = hsv_unpack(objects.detail_col_HSV[game_object]);
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             }
         }

@@ -961,20 +961,19 @@ int convert_object(int id) {
 }
 
 #ifdef __PSP__
+static void *hsv_arena = NULL;
 static void ensure_hsv_arrays(void) {
-    if (objects.main_col_HSV) return;
-    int n = objects.count > 0 ? objects.count : 1;
-    objects.main_col_HSV_enabled = calloc(n, sizeof(bool));
-    objects.detail_col_HSV_enabled = calloc(n, sizeof(bool));
-    objects.main_col_HSV = calloc(n, sizeof(HSV));
-    objects.detail_col_HSV = calloc(n, sizeof(HSV));
-    if (!objects.main_col_HSV_enabled || !objects.detail_col_HSV_enabled ||
-        !objects.main_col_HSV || !objects.detail_col_HSV) {
-        free(objects.main_col_HSV_enabled);   objects.main_col_HSV_enabled = NULL;
-        free(objects.detail_col_HSV_enabled); objects.detail_col_HSV_enabled = NULL;
-        free(objects.main_col_HSV);           objects.main_col_HSV = NULL;
-        free(objects.detail_col_HSV);         objects.detail_col_HSV = NULL;
-    }
+    if (hsv_arena) return;
+    size_t n = (size_t)(objects.count > 0 ? objects.count : 1);
+    size_t a1 = (n + 3) & ~(size_t)3;
+    size_t ah = (n * sizeof(CompactHSV) + 3) & ~(size_t)3;
+    hsv_arena = calloc(1, 2 * a1 + 2 * ah);
+    if (!hsv_arena) return;
+    u8 *p = (u8 *)hsv_arena;
+    objects.main_col_HSV_enabled   = (bool *)p;       p += a1;
+    objects.detail_col_HSV_enabled = (bool *)p;       p += a1;
+    objects.main_col_HSV           = (CompactHSV *)p; p += ah;
+    objects.detail_col_HSV         = (CompactHSV *)p;
 }
 #endif
 
@@ -1067,10 +1066,10 @@ void fill_object_data(int object, int key, GDValueType type, GDValue val) {
             if (type == GD_VAL_BOOL) { ensure_hsv_arrays(); if (objects.detail_col_HSV_enabled) objects.detail_col_HSV_enabled[object] = val.b; }
             break;
         case 43: // main_col_HSV
-            if (type == GD_VAL_HSV) { ensure_hsv_arrays(); if (objects.main_col_HSV) objects.main_col_HSV[object] = val.hsv; }
+            if (type == GD_VAL_HSV) { ensure_hsv_arrays(); if (objects.main_col_HSV) objects.main_col_HSV[object] = hsv_pack(val.hsv); }
             break;
         case 44: // detail_col_HSV
-            if (type == GD_VAL_HSV) { ensure_hsv_arrays(); if (objects.detail_col_HSV) objects.detail_col_HSV[object] = val.hsv; }
+            if (type == GD_VAL_HSV) { ensure_hsv_arrays(); if (objects.detail_col_HSV) objects.detail_col_HSV[object] = hsv_pack(val.hsv); }
             break;
         case 64: // Don't Fade
             if (type == GD_VAL_BOOL && val.b && objects.obj_flags) objects.obj_flags[object] |= OBJ_FLAG_DONT_FADE;
@@ -1338,7 +1337,29 @@ int parse_gd_object(const char *objStr, int obj) {
     return 1;
 }
 
+#ifdef __PSP__
+static void *objects_arena = NULL;
+#endif
+
 void free_arrays() {
+#ifdef __PSP__
+    if (objects_arena) { free(objects_arena); objects_arena = NULL; }
+    if (hsv_arena)     { free(hsv_arena);     hsv_arena = NULL; }
+    objects.main_col_HSV_enabled = objects.detail_col_HSV_enabled = NULL;
+    objects.main_col_HSV = objects.detail_col_HSV = NULL;
+    objects.random = NULL;
+    objects.id = NULL;
+    objects.x = objects.y = objects.rotation = NULL;
+    objects.zlayer = NULL;
+    objects.zorder = NULL;
+    objects.trig_duration = objects.opacity = objects.width = objects.height = NULL;
+    objects.v1p9_col_channel = objects.col_channel = objects.detail_col_channel = objects.target_color_id = NULL;
+    objects.hitbox_counter = objects.transition_applied = NULL;
+    objects.trig_colorR = objects.trig_colorG = objects.trig_colorB = objects.orientation = NULL;
+    objects.tintGround = objects.p1_color = objects.p2_color = objects.blending = NULL;
+    objects.touch_triggered = objects.flippedH = objects.flippedV = objects.toggled = NULL;
+    objects.obj_flags = objects.activated = objects.collided = NULL;
+#else
     if (objects.random)             { free(objects.random);             objects.random = NULL; }
     if (objects.id)                 { free(objects.id);                 objects.id = NULL; }
     if (objects.x)                  { free(objects.x);                  objects.x = NULL; }
@@ -1354,12 +1375,6 @@ void free_arrays() {
     if (objects.col_channel)        { free(objects.col_channel);        objects.col_channel = NULL; }
     if (objects.detail_col_channel) { free(objects.detail_col_channel); objects.detail_col_channel = NULL; }
     if (objects.target_color_id)    { free(objects.target_color_id);    objects.target_color_id = NULL; }
-#ifdef __PSP__
-    if (objects.main_col_HSV_enabled)   { free(objects.main_col_HSV_enabled);   objects.main_col_HSV_enabled = NULL; }
-    if (objects.detail_col_HSV_enabled) { free(objects.detail_col_HSV_enabled); objects.detail_col_HSV_enabled = NULL; }
-    if (objects.main_col_HSV)           { free(objects.main_col_HSV);           objects.main_col_HSV = NULL; }
-    if (objects.detail_col_HSV)         { free(objects.detail_col_HSV);         objects.detail_col_HSV = NULL; }
-#endif
     if (objects.hitbox_counter)     { free(objects.hitbox_counter);     objects.hitbox_counter = NULL; }
     if (objects.transition_applied) { free(objects.transition_applied); objects.transition_applied = NULL; }
     if (objects.trig_colorR)        { free(objects.trig_colorR);        objects.trig_colorR = NULL; }
@@ -1374,15 +1389,58 @@ void free_arrays() {
     if (objects.flippedH)           { free(objects.flippedH);           objects.flippedH = NULL; }
     if (objects.flippedV)           { free(objects.flippedV);           objects.flippedV = NULL; }
     if (objects.toggled)            { free(objects.toggled);            objects.toggled = NULL; }
-#ifdef __PSP__
-    if (objects.obj_flags)          { free(objects.obj_flags);          objects.obj_flags = NULL; }
-#endif
     if (objects.activated)          { free(objects.activated);          objects.activated = NULL; }
     if (objects.collided)           { free(objects.collided);           objects.collided = NULL; }
+#endif
 }
 
 bool init_arrays(int count) {
-    objects.random = malloc(sizeof(int) * count);
+#ifdef __PSP__
+    // Single contiguous arena for all object arrays: eliminates 31-way heap
+    // fragmentation across level loads/unloads and cuts ~12 bytes/object.
+    size_t n = (size_t)count;
+    size_t a4 = (n * 4 + 3) & ~(size_t)3;
+    size_t a2 = (n * 2 + 3) & ~(size_t)3;
+    size_t a1 = (n * 1 + 3) & ~(size_t)3;
+    size_t total = 7 * a4 + 7 * a2 + 18 * a1;
+    objects_arena = calloc(1, total);
+    if (!objects_arena) return false;
+    u8 *p = (u8 *)objects_arena;
+    objects.x                  = (float *)p; p += a4;
+    objects.y                  = (float *)p; p += a4;
+    objects.rotation           = (float *)p; p += a4;
+    objects.trig_duration      = (float *)p; p += a4;
+    objects.opacity            = (float *)p; p += a4;
+    objects.width              = (float *)p; p += a4;
+    objects.height             = (float *)p; p += a4;
+    objects.random             = (u16 *)p;   p += a2;
+    objects.id                 = (u16 *)p;   p += a2;
+    objects.zorder             = (s16 *)p;   p += a2;
+    objects.v1p9_col_channel   = (unsigned short *)p; p += a2;
+    objects.col_channel        = (unsigned short *)p; p += a2;
+    objects.detail_col_channel = (unsigned short *)p; p += a2;
+    objects.target_color_id    = (unsigned short *)p; p += a2;
+    objects.zlayer             = (s8 *)p;             p += a1;
+    objects.hitbox_counter     = (unsigned char *)p;  p += a1;
+    objects.transition_applied = (unsigned char *)p;  p += a1;
+    objects.trig_colorR        = (unsigned char *)p;  p += a1;
+    objects.trig_colorG        = (unsigned char *)p;  p += a1;
+    objects.trig_colorB        = (unsigned char *)p;  p += a1;
+    objects.orientation        = (unsigned char *)p;  p += a1;
+    objects.tintGround         = (bool *)p;           p += a1;
+    objects.p1_color           = (bool *)p;           p += a1;
+    objects.p2_color           = (bool *)p;           p += a1;
+    objects.blending           = (bool *)p;           p += a1;
+    objects.touch_triggered    = (bool *)p;           p += a1;
+    objects.flippedH           = (bool *)p;           p += a1;
+    objects.flippedV           = (bool *)p;           p += a1;
+    objects.toggled            = (bool *)p;           p += a1;
+    objects.activated          = (u8 *)p;             p += a1;
+    objects.collided           = (u8 *)p;             p += a1;
+    objects.obj_flags          = (u8 *)p;             p += a1;
+    return true;
+#else
+    objects.random = malloc(sizeof(u16) * count);
     if (!objects.random) return false;
 
     objects.id = malloc(sizeof(int) * count);
@@ -1513,6 +1571,7 @@ bool init_arrays(int count) {
     memset(objects.collided,           0, sizeof(u8) * count);
 
     return true;
+#endif
 }
 
 int compare_coins(const void *a, const void *b) {
@@ -1946,6 +2005,9 @@ int load_level(char *path) {
     }
 
     load_level_info(level, data);
+    // Free raw .gmd file buffer before parsing objects to cut peak RAM by 1-2 MB
+    free(level);
+    level = NULL;
 
     // Minimum size
     level_info.last_obj_x = 570.f;
@@ -1957,15 +2019,12 @@ int load_level(char *path) {
 
     if (returned) {
         // free the half-built level, so opening another one starts clean
-        free(level);
         unload_level();
 #ifdef __PSP__
         psp_log_memory("load failed (parse)");
 #endif
         return returned;
     }
-    
-    free(level);
 
     init_col_channels();
     set_color_channels();

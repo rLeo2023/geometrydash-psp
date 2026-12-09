@@ -13,6 +13,34 @@ typedef struct {
     bool sChecked, vChecked;
 } HSV;
 
+#ifdef __PSP__
+typedef struct {
+    s16 h;      // degrees (-180..180)
+    s16 s;      // fixed * 100
+    s16 v;      // fixed * 100
+    u8 flags;   // bit 0: sChecked, bit 1: vChecked
+} CompactHSV;
+
+static inline CompactHSV hsv_pack(HSV c) {
+    CompactHSV r;
+    r.h = (s16)c.h;
+    r.s = (s16)(c.s * 100.f + (c.s >= 0.f ? 0.5f : -0.5f));
+    r.v = (s16)(c.v * 100.f + (c.v >= 0.f ? 0.5f : -0.5f));
+    r.flags = (u8)((c.sChecked ? 1 : 0) | (c.vChecked ? 2 : 0));
+    return r;
+}
+
+static inline HSV hsv_unpack(CompactHSV r) {
+    HSV c;
+    c.h = (float)r.h;
+    c.s = (float)r.s * 0.01f;
+    c.v = (float)r.v * 0.01f;
+    c.sChecked = (r.flags & 1) != 0;
+    c.vChecked = (r.flags & 2) != 0;
+    return c;
+}
+#endif
+
 typedef enum {
     GD_VAL_INT,
     GD_VAL_FLOAT,
@@ -31,12 +59,13 @@ typedef union {
 typedef struct {
     int count;
 
-    int *random;
+    u16 *random;
 
-    int *id;
+    u16 *id;
     float *x, *y;
     float *rotation;
-    int *zlayer, *zorder;
+    s8 *zlayer;
+    s16 *zorder;
     float *trig_duration;
     float *opacity;
 
@@ -50,8 +79,8 @@ typedef struct {
 #ifdef __PSP__
     bool *main_col_HSV_enabled;
     bool *detail_col_HSV_enabled;
-    HSV *main_col_HSV;
-    HSV *detail_col_HSV;
+    CompactHSV *main_col_HSV;
+    CompactHSV *detail_col_HSV;
 #endif
 
     unsigned char *transition_applied;
@@ -78,6 +107,7 @@ typedef struct {
 #ifdef __PSP__
 #define OBJ_FLAG_DONT_FADE  1
 #define OBJ_FLAG_DONT_ENTER 2
+#define OBJ_FLAG_IS_TRIGGER 4
 #endif
 
 typedef struct {
