@@ -8,6 +8,7 @@
 #include "menus/components/ui_label.h"
 #include "menus/components/ui_button.h"
 #include "menus/components/ui_rectangle.h"
+#include "menus/components/ui_progress_bar.h"
 #include "main.h"
 #include "mp3_player.h"
 #include "graphics.h"
@@ -17,7 +18,18 @@
 #include "menus/online_level_infobox.h"
 #include "menus/refresh_online_level.h"
 #include "menus/delete_online_level.h"
+#include "menus/search_menu.h"
+#include "utils/network.h"
+#include "utils/json_config.h"
+#include "level_loading.h"
+#include "save/saving.h"
+#include "state.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 
+static int new_state = 0;
 static bool exit_flag = false;
 static bool in_info_box = false;
 static bool in_comments = false;
@@ -57,8 +69,198 @@ void delete_level(){
     set_fade_status(FADE_STATUS_OUT);
 }
 
+#ifdef __PSP__
+static char *extract_kv_field(const char *raw, int want_key) {
+    if (!raw) return NULL;
+    const char *hash = strchr(raw, '#');
+    size_t len = hash ? (size_t)(hash - raw) : strlen(raw);
+    char *buf = malloc(len + 1);
+    if (!buf) return NULL;
+    memcpy(buf, raw, len);
+    buf[len] = '\0';
+
+    char *res = NULL;
+    char *save = NULL;
+    char *k = strtok_r(buf, ":", &save);
+    while (k) {
+        char *v = strtok_r(NULL, ":", &save);
+        if (!v) break;
+        if (atoi(k) == want_key) {
+            res = strdup(v);
+            break;
+        }
+        k = strtok_r(NULL, ":", &save);
+    }
+    free(buf);
+    return res;
+}
+
+static void action_play(UIElement *e) {
+    if (selected_online_level.id <= 0) return;
+    play_sfx(&play_sound, 1);
+
+    char *raw = NULL;
+    int rlen = get_level_from_id(&raw, selected_online_level.id);
+    if (rlen <= 0 || !raw || strcmp(raw, "-1") == 0) {
+        free(raw);
+        return;
+    }
+
+    char *k4 = extract_kv_field(raw, 4);
+    char *k8 = extract_kv_field(raw, 12); // official song id
+    free(raw);
+    if (!k4) {
+        free(k8);
+        return;
+    }
+
+    mkdir(SAVED_LEVELS_DIR, 0777);
+    char out_path[256];
+    snprintf(out_path, sizeof(out_path), "%s/%d.gmd", SAVED_LEVELS_DIR, selected_online_level.id);
+    FILE *f = fopen(out_path, "wb");
+    if (f) {
+        fprintf(f,
+            "<d><k>kCEK</k><i>4</i>"
+            "<k>k2</k><s>%s</s>"
+            "<k>k5</k><s>%s</s>"
+            "<k>k4</k><s>%s</s>"
+            "<k>k26</k><i>%d</i>"
+            "<k>psp_diff</k><i>%d</i>"
+            "<k>psp_dl</k><i>%d</i>"
+            "<k>psp_lk</k><i>%d</i>"
+            "<k>psp_len</k><s>%s</s>"
+            "<k>psp_sn</k><s>%s</s>"
+            "<k>psp_sa</k><s>%s</s>"
+            "<k>psp_ss</k><s>%s</s>"
+            "<k>psp_vc</k><i>%d</i>"
+            "<k>psp_ft</k><i>%d</i>"
+            "<k>psp_ep</k><i>%d</i>"
+            "<k>psp_gv</k><i>%d</i>",
+            selected_online_level.name,
+            selected_online_level.creator,
+            k4,
+            selected_online_level.stars,
+            selected_online_level.diff_sprite,
+            selected_online_level.downloads,
+            selected_online_level.likes,
+            selected_online_level.length,
+            selected_online_level.song_name,
+            selected_online_level.song_artist,
+            selected_online_level.song_size,
+            selected_online_level.verified_coins,
+            selected_online_level.featured,
+            selected_online_level.epic,
+            selected_online_level.game_version);
+        if (selected_online_level.verified_coins)
+            fprintf(f, "<k>k65</k><t/>");
+        if (selected_online_level.song_id > 0)
+            fprintf(f, "<k>k45</k><i>%d</i>", selected_online_level.song_id);
+        else if (k8)
+            fprintf(f, "<k>k8</k><i>%s</i>", k8);
+        fprintf(f, "</d>");
+        fclose(f);
+
+        char save_name[64];
+        snprintf(save_name, sizeof(save_name), "%d.gmd", selected_online_level.id);
+        load_level_progress(save_name);
+        strncpy(state.custom_level_path, out_path, sizeof(state.custom_level_path) - 1);
+        state.custom_level_path[sizeof(state.custom_level_path) - 1] = '\0';
+        level_data.stars = selected_online_level.stars;
+        state.custom_level = true;
+        state.extras_level = false;
+        state.mappack_level = false;
+        state.online_level = true;
+        state.verified_coins = (selected_online_level.verified_coins != 0);
+        stop_mp3();
+        playing_menu_loop = false;
+        new_state = STATE_GAME;
+        set_fade_status(FADE_STATUS_OUT);
+    }
+    free(k4);
+    free(k8);
+}
+static u64 song_dl_start_tick = 0;
+
+static void song_dl_progress(int downloaded, int total, void *ud) {
+    (void)ud;
+    int pct = (total > 0) ? (int)((long long)downloaded * 100 / total) : 0;
+    if (pct > 100) pct = 100;
+    u64 elapsed_ms = (svcGetSystemTick() - song_dl_start_tick) / CPU_TICKS_PER_MSEC;
+    int kbps = (elapsed_ms > 50) ? (int)(((long long)downloaded * 1000 / (long long)elapsed_ms) / 1024) : 0;
+    UIProgressBar *pb = (UIProgressBar *) ui_get_element_by_tag(&default_screen, "songprogress");
+    UILabel *l = (UILabel *) ui_get_element_by_tag(&default_screen, "songsize");
+    if (pb) {
+        pb->base.enabled = true;
+        pb->value = (float)pct;
+        ui_progress_bar_set_tint(pb, C2D_Color32(0, 220, 255, 255));
+    }
+    if (l) {
+        char buf[40];
+        if (total > 0) snprintf(buf, sizeof(buf), "%d%% (%d KB/s)", pct, kbps);
+        else snprintf(buf, sizeof(buf), "%d KB (%d KB/s)", downloaded / 1024, kbps);
+        ui_label_set_text(l, buf);
+    }
+    C3D_FrameBegin(0);
+    C2D_TargetClear(bot, C2D_Color32(0, 0, 0, 255));
+    C2D_SceneBegin(bot);
+    ui_screen_draw(&default_screen);
+    for (int eye = 0; begin_top_eye(eye); eye++) {
+        begin_eye_layer(DEPTH_UI);
+        ui_screen_draw(&default_screen_top);
+        end_eye_layer();
+    }
+    C2D_ViewReset();
+    C3D_FrameEnd(0);
+}
+
+static void action_download_song(UIElement *e) {
+    if (selected_online_level.song_id <= 0) return;
+    if (check_song(selected_online_level.song_id)) return;
+
+    char url[256];
+    url[0] = '\0';
+    if (selected_online_level.song_url[0]) {
+        strncpy(url, selected_online_level.song_url, sizeof(url) - 1);
+        url[sizeof(url) - 1] = '\0';
+    } else {
+        char *raw = NULL;
+        if (net_get_song_info(&raw, selected_online_level.song_id) > 0 && raw) {
+            const char *u = strstr(raw, "~|~10~|~");
+            if (u) {
+                u += 8;
+                const char *ue = strstr(u, "~|~");
+                size_t l = ue ? (size_t)(ue - u) : strlen(u);
+                if (l >= sizeof(url)) l = sizeof(url) - 1;
+                memcpy(url, u, l);
+                url[l] = '\0';
+            }
+            free(raw);
+        }
+    }
+    if (!url[0]) return;
+
+    mkdir(USER_SONGS_DIR, 0777);
+    char dest[256];
+    snprintf(dest, sizeof(dest), "%s/%d.mp3", USER_SONGS_DIR, selected_online_level.song_id);
+    song_dl_start_tick = svcGetSystemTick();
+    int res = net_download_file_cb(url, dest, song_dl_progress, NULL);
+    UIProgressBar *pb = (UIProgressBar *) ui_get_element_by_tag(&default_screen, "songprogress");
+    if (pb) pb->base.enabled = false;
+    if (res > 0) {
+        UILabel *l = (UILabel *) ui_get_element_by_tag(&default_screen, "songsize");
+        if (l) ui_label_set_text(l, "Downloaded");
+        UIElement *btn = ui_get_element_by_tag(&default_screen, "downloadbtn");
+        if (btn) btn->enabled = false;
+    }
+}
+#endif
+
 static UIAction actions[] = {
     {"exit", action_exit },
+#ifdef __PSP__
+    {"play", action_play },
+    {"download", action_download_song },
+#endif
     {"info", action_open_info },
     {"comments", action_open_comments },
     {"reload", action_refresh_level },
@@ -66,6 +268,7 @@ static UIAction actions[] = {
 };
 
 void online_menu_loop() {
+    new_state = 0;
     exit_flag = false;
     in_comments = false;
     in_delete = false;
@@ -80,6 +283,83 @@ void online_menu_loop() {
 
     ui_image_set_tint(bg_gradient, C2D_Color32(50, 110, 255, 255));
     ui_image_set_tint(bg_gradient_top, C2D_Color32(50, 110, 255, 255));
+
+#ifdef __PSP__
+    if (selected_online_level.id > 0) {
+        UILabel *l;
+        char buf[96];
+        l = (UILabel *) ui_get_element_by_tag(&default_screen_top, "levelname");
+        if (l) ui_label_set_text(l, selected_online_level.name);
+        l = (UILabel *) ui_get_element_by_tag(&default_screen_top, "creatorname");
+        if (l) {
+            snprintf(buf, sizeof(buf), "By %s%s%s",
+                selected_online_level.creator,
+                selected_online_level.copied_id > 0 ? " <#80ff80>[C]</>" : "",
+                selected_online_level.object_count > 40000 ? " <#ff5555>[+]</>" : "");
+            ui_label_set_text(l, buf);
+        }
+
+        UIImage *df = (UIImage *) ui_get_element_by_tag(&default_screen, "difficultyface");
+        if (df) ui_image_set_image(df, selected_online_level.diff_sprite, 0);
+
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "ratebadge");
+        if (l) {
+            if (selected_online_level.epic > 0) ui_label_set_text(l, "<#ff9020>EPIC</>");
+            else if (selected_online_level.featured > 0) ui_label_set_text(l, "<#ffe040>FEATURED</>");
+            else ui_label_set_text(l, "");
+        }
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "v22warn");
+        if (l) {
+            if (selected_online_level.game_version > 21)
+                ui_label_set_text(l, "<#ff6666>GD 2.2 Level - May not work!</>");
+            else
+                ui_label_set_text(l, "");
+        }
+        UIElement *spb = ui_get_element_by_tag(&default_screen, "songprogress");
+        if (spb) spb->enabled = false;
+
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "downloadcount");
+        if (l) { snprintf(buf, sizeof(buf), "%d", selected_online_level.downloads); ui_label_set_text(l, buf); }
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "likecount");
+        if (l) { snprintf(buf, sizeof(buf), "%d", selected_online_level.likes); ui_label_set_text(l, buf); }
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "length");
+        if (l) ui_label_set_text(l, selected_online_level.length);
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "levelid");
+        if (l) { snprintf(buf, sizeof(buf), "<#78aaf0>ID: %d</>", selected_online_level.id); ui_label_set_text(l, buf); }
+
+        // Load saved progress for this online level
+        {
+            char save_name[64];
+            LevelData ld;
+            snprintf(save_name, sizeof(save_name), "%d.gmd", selected_online_level.id);
+            peek_level_progress(save_name, &ld);
+            UIProgressBar *np = (UIProgressBar *) ui_get_element_by_tag(&default_screen, "normalprogress");
+            UILabel *npv = (UILabel *) ui_get_element_by_tag(&default_screen, "normalprogressvalue");
+            UIProgressBar *pp = (UIProgressBar *) ui_get_element_by_tag(&default_screen, "practiceprogress");
+            UILabel *ppv = (UILabel *) ui_get_element_by_tag(&default_screen, "practiceprogressvalue");
+            if (np) { np->value = (float)ld.normal_progress; ui_progress_bar_set_tint(np, C2D_Color32(0, 255, 0, 255)); }
+            if (npv) { snprintf(buf, sizeof(buf), "%d%%", ld.normal_progress); ui_label_set_text(npv, buf); }
+            if (pp) { pp->value = (float)ld.practice_progress; ui_progress_bar_set_tint(pp, C2D_Color32(0, 255, 255, 255)); }
+            if (ppv) { snprintf(buf, sizeof(buf), "%d%%", ld.practice_progress); ui_label_set_text(ppv, buf); }
+        }
+
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "songname");
+        if (l) ui_label_set_text(l, selected_online_level.song_name);
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "songartist");
+        if (l) { snprintf(buf, sizeof(buf), "By: %s", selected_online_level.song_artist); ui_label_set_text(l, buf); }
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "songid");
+        if (l) { snprintf(buf, sizeof(buf), "ID: %d", selected_online_level.song_id); ui_label_set_text(l, buf); }
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "songsize");
+        UIElement *dl_btn = ui_get_element_by_tag(&default_screen, "downloadbtn");
+        if (selected_online_level.song_id <= 0 || check_song(selected_online_level.song_id)) {
+            if (l) ui_label_set_text(l, selected_online_level.song_id > 0 ? "Downloaded" : "Official");
+            if (dl_btn) dl_btn->enabled = false;
+        } else {
+            if (l) { snprintf(buf, sizeof(buf), "Size: %s", selected_online_level.song_size); ui_label_set_text(l, buf); }
+            if (dl_btn) dl_btn->enabled = true;
+        }
+    }
+#endif
 
     set_fade_status(FADE_STATUS_IN);
     while (aptMainLoop()) {
@@ -132,6 +412,11 @@ void online_menu_loop() {
 
 
         } while (handle_fading());
+
+        if (new_state) {
+            game_state = new_state;
+            break;
+        }
 
         if (exit_flag) {
             game_state = STATE_SAVED_LEVELS;

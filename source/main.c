@@ -708,7 +708,7 @@ void game_loop() {
     if (returned) {
         printf("\x1b[9;1HFailed %d", returned);
 
-        game_state = (state.custom_level ? (state.extras_level ? STATE_LEVEL_SELECT : STATE_EXTERNAL_LEVELS) : STATE_LEVEL_SELECT);
+        game_state = (state.custom_level ? (state.online_level ? STATE_ONLINE_LEVEL : (state.extras_level ? STATE_LEVEL_SELECT : STATE_EXTERNAL_LEVELS)) : STATE_LEVEL_SELECT);
         return;
     }
 
@@ -1684,7 +1684,7 @@ void game_loop() {
     
     if (song_loaded) unpause_playback_mp3();
 
-    game_state = (state.custom_level ? (state.extras_level ? STATE_LEVEL_SELECT : STATE_EXTERNAL_LEVELS) : STATE_LEVEL_SELECT);
+    game_state = (state.custom_level ? (state.online_level ? STATE_ONLINE_LEVEL : (state.extras_level ? STATE_LEVEL_SELECT : STATE_EXTERNAL_LEVELS)) : STATE_LEVEL_SELECT);
 }
 
 void game_assets_init() {

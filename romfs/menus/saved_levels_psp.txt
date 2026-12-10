@@ -1,0 +1,14 @@
+@merge 40 0 1
+
+bggradient tag="gradient" psphide=1
+
+window x=160 y=124 w=276 h=176 style=0
+list x=160 y=125 w=266 h=160 tag="list"
+
+image x=160 y=124 id=21 sheet=1
+button x=-12 y=28 id=6 scale=0.85 action="exit" keyBinds="B"
+
+button x=-12 y=124 id=6 scale=0.80 action="prev_page" keyBinds="L" tag="prev_btn"
+button x=332 y=124 id=6 sx=-0.80 sy=0.80 action="next_page" keyBinds="R" tag="next_btn"
+
+label x=160 y=24 text="Saved Levels" scale=0.67 align=CENTER tag="title"

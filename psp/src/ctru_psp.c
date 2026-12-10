@@ -12,6 +12,8 @@ Controls (the 3DS has a touch screen the PSP lacks):
 #include <pspsdk.h>
 #include <pspctrl.h>
 #include <pspdisplay.h>
+#include <pspgu.h>
+#include <psputility.h>
 #include <psppower.h>
 #include <psprtc.h>
 #include <math.h>
@@ -943,8 +945,83 @@ void swkbdSetButton( SwkbdState *swkbd, SwkbdButton button, const char *text, bo
 
 SwkbdButton swkbdInputText( SwkbdState *swkbd, char *buf, size_t bufsize )
 {
-	if( buf && bufsize )
+	if( !swkbd || !buf || bufsize == 0 )
+		return SWKBD_BUTTON_LEFT;
+
+	unsigned short intext[128] = { 0 };
+	unsigned short outtext[128] = { 0 };
+	unsigned short desc[128] = { 0 };
+
+	for( int i = 0; swkbd->initial[i] && i < 127; i++ )
+		intext[i] = (unsigned char)swkbd->initial[i];
+	for( int i = 0; swkbd->hint[i] && i < 127; i++ )
+		desc[i] = (unsigned char)swkbd->hint[i];
+
+	SceUtilityOskData data;
+	memset( &data, 0, sizeof( data ));
+	data.language = PSP_UTILITY_OSK_LANGUAGE_DEFAULT;
+	data.lines = 1;
+	data.unk_24 = 1;
+	data.inputtype = PSP_UTILITY_OSK_INPUTTYPE_ALL;
+	data.desc = desc;
+	data.intext = intext;
+	data.outtextlength = ( swkbd->max_len > 0 && swkbd->max_len < 127 ) ? swkbd->max_len : 64;
+	data.outtextlimit = data.outtextlength;
+	data.outtext = outtext;
+
+	SceUtilityOskParams params;
+	memset( &params, 0, sizeof( params ));
+	params.base.size = sizeof( params );
+	sceUtilityGetSystemParamInt( PSP_SYSTEMPARAM_ID_INT_LANGUAGE, &params.base.language );
+	sceUtilityGetSystemParamInt( PSP_SYSTEMPARAM_ID_INT_UNKNOWN, &params.base.buttonSwap );
+	params.base.graphicsThread = 17;
+	params.base.accessThread = 19;
+	params.base.fontThread = 18;
+	params.base.soundThread = 16;
+	params.datacount = 1;
+	params.data = &data;
+
+	if( sceUtilityOskInitStart( &params ) < 0 )
+	{
 		snprintf( buf, bufsize, "%s", swkbd->initial );
+		return SWKBD_BUTTON_LEFT;
+	}
+
+	bool done = false;
+	while( !done )
+	{
+		C3D_FrameBegin( 0 );
+		C2D_TargetClear( bot, C2D_Color32( 20, 40, 100, 255 ));
+		C2D_SceneBegin( bot );
+		C2D_Flush();
+
+		switch( sceUtilityOskGetStatus())
+		{
+		case PSP_UTILITY_DIALOG_VISIBLE:
+			sceUtilityOskUpdate( 1 );
+			break;
+		case PSP_UTILITY_DIALOG_QUIT:
+			sceUtilityOskShutdownStart();
+			break;
+		case PSP_UTILITY_DIALOG_NONE:
+		case PSP_UTILITY_DIALOG_FINISHED:
+			done = true;
+			break;
+		default:
+			break;
+		}
+		C3D_FrameEnd( 0 );
+	}
+
+	if( data.result == PSP_UTILITY_OSK_RESULT_CHANGED || data.result == PSP_UTILITY_OSK_RESULT_UNCHANGED )
+	{
+		size_t j = 0;
+		for( int i = 0; outtext[i] && j + 1 < bufsize; i++ )
+			buf[j++] = ( outtext[i] < 128 ) ? (char)outtext[i] : '?';
+		buf[j] = '\0';
+		return SWKBD_BUTTON_RIGHT;
+	}
+	snprintf( buf, bufsize, "%s", swkbd->initial );
 	return SWKBD_BUTTON_LEFT;
 }
 

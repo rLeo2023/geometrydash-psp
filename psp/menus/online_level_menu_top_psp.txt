@@ -1,0 +1,9 @@
+bggradient tag="gradient_top"
+
+image x=36 y=35 id=178 sy=-1.0
+image x=36 y=205 id=178
+image x=364 y=205 id=178 sx=-1.0
+image x=364 y=35 id=178 sx=-1.0 sy=-1.0
+
+label x=200 y=20 text="Unknown" font=0 scale=0.82 align=CENTER tag="levelname"
+label x=200 y=42 text="By Unknown" scale=0.62 font=2 align=CENTER tag="creatorname"

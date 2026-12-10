@@ -89,6 +89,10 @@ static void open_level(UIElement *e) {
     state.custom_level = true;
     state.extras_level = false;
     state.mappack_level = external_mappacks_mode;
+#ifdef __PSP__
+    state.online_level = false;
+    state.verified_coins = false;
+#endif
 
     set_fade_status(FADE_STATUS_OUT);
     

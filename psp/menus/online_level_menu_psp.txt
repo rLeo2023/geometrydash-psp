@@ -1,0 +1,47 @@
+@merge 40 0 1
+
+bggradient tag="gradient" psphide=1
+
+button x=-12 y=28 id=6 scale=0.85 action="exit" keyBinds="B"
+
+image x=36 y=205 id=178 psphide=1
+image x=284 y=205 id=178 sx=-1.0 psphide=1
+
+# Level info (left column, clear of center bars)
+image id=251 sheet=0 x=26 y=78 scale=0.82 tag="difficultyface"
+label x=26 y=104 text="" font=0 scale=0.30 align=CENTER tag="ratebadge"
+image id=58 x=-2 y=120 scale=0.52
+label x=8 y=120 text="N/A" font=0 scale=0.33 align=LEFT tag="downloadcount"
+image id=97 x=-2 y=136 scale=0.52 tag="thumbsup"
+label x=8 y=136 text="N/A" font=0 scale=0.33 align=LEFT tag="likecount"
+image id=197 x=-2 y=152 scale=0.52
+label x=8 y=152 text="N/A" font=0 scale=0.33 align=LEFT tag="length"
+label x=26 y=168 font=1 text="<#78aaf0>ID: N/A</>" scale=0.58 align=CENTER tag="levelid"
+
+# Play button & progress bars (center)
+button x=160 y=82 id=139 sheet=0 scale=0.88 action="play" keyBinds="A,START"
+
+label x=160 y=122 text="Normal mode" scale=0.40 align=CENTER tag="level_card"
+progressbar x=160 y=134 max_value=100 style=0 scale=0.52 tag="level_card,normalprogress"
+label x=160 y=135 text="0%" scale=0.36 align=CENTER tag="level_card,normalprogressvalue"
+
+label x=160 y=149 text="Practice mode" scale=0.40 align=CENTER tag=""
+progressbar x=160 y=161 max_value=100 style=0 scale=0.52 tag="practiceprogress"
+label x=160 y=162 text="0%" scale=0.36 align=CENTER tag="level_card,practiceprogressvalue"
+
+label x=160 y=176 text="" font=1 scale=0.62 align=CENTER tag="v22warn"
+
+# Right side actions
+button x=318 y=30 id=49 sheet=0 scale=0.82 action="deletelevel"
+button x=318 y=74 id=202 sheet=0 scale=0.82 action="reload"
+button x=318 y=118 id=24 sheet=0 scale=0.82 action="comments"
+button x=-12 y=214 id=90 sheet=0 scale=0.82 action="info"
+
+# Song box (bottom center, widened so long titles never overlap download button)
+window x=162 y=209 w=254 h=54 style=0
+label x=46 y=193 text="Song Name Here" font=0 scale=0.40 align=LEFT tag="songname"
+label x=46 y=205 text="By: Song Artist" font=2 scale=0.42 align=LEFT tag="songartist"
+label x=46 y=225 text="ID: 123456" font=0 scale=0.32 align=LEFT tag="songid"
+label x=238 y=225 text="Size: 0.00MB" font=0 scale=0.32 align=RIGHT tag="songsize"
+progressbar x=144 y=215 max_value=100 style=0 scale=0.42 tag="songprogress"
+button x=268 y=209 id=57 sheet=0 scale=0.78 action="download" tag="downloadbtn"

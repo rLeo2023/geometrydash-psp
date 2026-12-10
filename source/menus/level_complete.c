@@ -228,6 +228,8 @@ static void run_rewards_animation(float delta){
             ui_image_set_tint(coin,
                 C2D_Color32(USER_COIN_UNRATED_R, USER_COIN_UNRATED_G, USER_COIN_UNRATED_B,
                             (u8)(opacity_value * 255.f)));
+        else if (state.mappack_level || (state.custom_level && !state.extras_level))
+            ui_image_set_tint(coin, C2D_Color32(192, 192, 192, (u8)(opacity_value * 255.f)));
         else
             ui_image_set_tint(coin, C2D_Color32f(1, 1, 1, opacity_value));
     } else{
@@ -486,8 +488,10 @@ void level_complete_init() {
 
                 if (level_has_unverified_coins())
                     ui_image_set_tint(coin, USER_COIN_UNRATED_TINT);
-                else if (state.mappack_level)
+                else if (state.mappack_level || (state.custom_level && !state.extras_level))
                     ui_image_set_tint(coin, C2D_Color32(192, 192, 192, 255));
+                else
+                    ui_image_set_tint(coin, C2D_Color32(255, 255, 255, 255));
 
                 ui_element_set_scale((UIElement *) coin, 0.88f);
             }

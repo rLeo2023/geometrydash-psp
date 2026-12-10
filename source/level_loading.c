@@ -1878,7 +1878,23 @@ void set_color_channels() {
 const char *default_name = "Unknown";
 
 void load_level_info(char *data, char *level_string) {
-    char *gmd_song_id = extract_gmd_key((const char *) data, "k8", "i");
+    char *gdlvl_xml = NULL;
+    const char *xml_data = data;
+    if (data && strncmp(data, "<?xml", 5) != 0 && strncmp(data, "<plist", 6) != 0 && strncmp(data, "<d>", 3) != 0) {
+        char *b64 = strdup(data);
+        if (b64) {
+            for (char *p = b64; *p; ) {
+                unsigned char c = (unsigned char)*p;
+                if (c==' '||c=='\n'||c=='\r'||c=='\t'||c==',') { memmove(p, p+1, strlen(p)); continue; }
+                p++;
+            }
+            gdlvl_xml = decompress_gdlvl_data(b64);
+            free(b64);
+            if (gdlvl_xml) xml_data = gdlvl_xml;
+        }
+    }
+
+    char *gmd_song_id = extract_gmd_key(xml_data, "k8", "i");
     if (!gmd_song_id) {
         level_info.song_id = 0; // Stereo Madness
     } else {
@@ -1886,7 +1902,7 @@ void load_level_info(char *data, char *level_string) {
         free(gmd_song_id);
     }
 
-    char *gmd_custom_song_id = extract_gmd_key((const char *) data, "k45", "i");
+    char *gmd_custom_song_id = extract_gmd_key(xml_data, "k45", "i");
     if (!gmd_custom_song_id) {
         level_info.custom_song_id = -1;
     } else {
@@ -2000,7 +2016,7 @@ void load_level_info(char *data, char *level_string) {
     }
     level_fonts_load(font_index);
 
-    char *level_name_data = extract_gmd_key((const char *) data, "k2", "s");
+    char *level_name_data = extract_gmd_key(xml_data, "k2", "s");
     if (level_name_data) {
         snprintf(level_info.level_name, sizeof(level_info.level_name), "%s", level_name_data);
         free(level_name_data);
@@ -2008,13 +2024,14 @@ void load_level_info(char *data, char *level_string) {
         snprintf(level_info.level_name, sizeof(level_info.level_name), "%s", default_name);
     }
 
-    char *creator_name_data = extract_gmd_key((const char *) data, "k5", "s");
+    char *creator_name_data = extract_gmd_key(xml_data, "k5", "s");
     if (creator_name_data) {
         snprintf(level_info.creator_name, sizeof(level_info.creator_name), "%s", creator_name_data);
         free(creator_name_data);
     } else {
         snprintf(level_info.creator_name, sizeof(level_info.creator_name), "%s", default_name);
     }
+    if (gdlvl_xml) free(gdlvl_xml);
 }
 
 int load_level(char *path) {

@@ -54,19 +54,14 @@ static void action_open_external_menu(UIElement *e) {
 }
 
 static void action_open_saved_menu(UIElement *e) {
-    //disabled for release build
-    // new_state = STATE_SAVED_LEVELS;
-    // set_fade_status(FADE_STATUS_OUT);
-    in_disclaimer = true;
-    disclaimer_init();
+    online_search_mode = false;
+    new_state = STATE_SAVED_LEVELS;
+    set_fade_status(FADE_STATUS_OUT);
 }
 
 static void action_open_search_menu(UIElement *e) {
-    // disabled for release build
-    // new_state = STATE_SEARCH_MENU;
-    // set_fade_status(FADE_STATUS_OUT);
-    in_disclaimer = true;
-    disclaimer_init();
+    new_state = STATE_SEARCH_MENU;
+    set_fade_status(FADE_STATUS_OUT);
 }
 
 #ifdef __PSP__

@@ -295,9 +295,9 @@ static const Translation translations[] = {
       "Per importare livelli, vai in mstick\\psp\\gdpsp\\ accanto<p>all'EBOOT sulla Memory Stick e copia i .gmd<p>che vuoi con le loro canzoni in<p>\\external_levels\\ e \\saved_songs\\.",
       "Para importar niveis, va em mstick\\psp\\gdpsp\\ ao lado<p>do EBOOT no Memory Stick e copie os .gmd<p>que quiser com suas cancoes em<p>\\external_levels\\ e \\saved_songs\\." },
     { "To import levels, navigate to \\3ds\\gd3ds\\<p>on your SD card and copy the .gmd's<p>of your choice along with their matching<p>songs to \\external_levels\\ and<p>\\custom_songs\\ respectively.",
-      "Para importar niveles, anda a \\3ds\\gd3ds\\<p>en tu tarjeta SD y copia los .gmd<p>que quieras con sus canciones en<p>\\external_levels\\ y<p>\\custom_songs\\.",
-      "Per importare livelli, vai in \\3ds\\gd3ds\\<p>sulla scheda SD e copia i .gmd<p>che vuoi con le loro canzoni in<p>\\external_levels\\ e<p>\\custom_songs\\.",
-      "Para importar niveis, va em \\3ds\\gd3ds\\<p>no cartao SD e copie os .gmd<p>que quiser com suas cancoes em<p>\\external_levels\\ e<p>\\custom_songs\\." },
+      "Para importar niveles, anda a \\PSP\\gdpsp\\<p>en tu Memory Stick y copia los .gmd<p>que quieras con sus canciones en<p>\\external_levels\\ y \\saved_songs\\.",
+      "Per importare livelli, vai in \\PSP\\gdpsp\\<p>sulla Memory Stick e copia i .gmd<p>che vuoi con le loro canzoni in<p>\\external_levels\\ e \\saved_songs\\.",
+      "Para importar niveis, va em \\PSP\\gdpsp\\<p>no Memory Stick e copie os .gmd<p>que quiser com suas cancoes em<p>\\external_levels\\ e \\saved_songs\\." },
 
     // ---- statistics -------------------------------------------------------
     { "Total Jumps", "Saltos totales", "Salti totali", "Saltos totais" },

@@ -45,10 +45,19 @@ static void action_open_mappacks(UIElement *e) {
     set_fade_status(FADE_STATUS_OUT);
 }
 
+// Custom levels (.gmd/.gdlvl from external_levels): moved here from Creator Menu
+static void action_open_external(UIElement *e) {
+    external_mappacks_mode = false;
+    external_from_extras = true;
+    new_state = STATE_EXTERNAL_LEVELS;
+    set_fade_status(FADE_STATUS_OUT);
+}
+
 static UIAction actions[] = {
     {"exit", action_exit},
     {"meltdown", action_open_meltdown},
     {"mappacks", action_open_mappacks},
+    {"external", action_open_external},
 };
 
 void extras_menu_loop() {

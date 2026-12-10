@@ -22,7 +22,7 @@ static void ui_textbox_update(UIElement* e, UIInput* touch, UITransform *transfo
         touch->did_something = true;
         touch->interacted = true;
 
-        if (hidKeysDown() & KEY_TOUCH) {
+        if ((hidKeysDown() & KEY_TOUCH) || (hidKeysDown() & KEY_A)) {
             read_text(textbox->text, textbox->title, textbox->character_limit);
         }
     }
@@ -40,8 +40,9 @@ static void ui_textbox_draw(UIElement* e, UITransform *transform) {
     float txt_scale;
     if (e->w - TEXTBOX_MARGIN < length) {
         txt_scale = ((e->w - TEXTBOX_MARGIN) / length);
+        if (txt_scale > 0.62f) txt_scale = 0.62f;
     } else {
-        txt_scale = 1.0f;
+        txt_scale = 0.62f;
     }
 
     draw_text(&bigFont_fontCharset, &bigFont_sheet, transform->x - e->w / 2 + (TEXTBOX_MARGIN / 2), transform->y, txt_scale, txt_scale, 0.f, false, "%s", textbox->text);

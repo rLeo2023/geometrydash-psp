@@ -1,0 +1,65 @@
+@merge 40 0 1
+
+bggradient tag="gradient" psphide=1
+
+button x=-12 y=28 id=6 scale=0.85 action="exit" keyBinds="B"
+
+image x=36 y=205 id=178 psphide=1
+image x=284 y=205 id=178 sx=-1.0 psphide=1
+
+window x=160 y=28 w=268 h=40 style=8
+textbox x=126 y=28 w=182 limit=20 title="Search for a level or id:" tag="searchbox"
+
+button x=238 y=28 id=107 scale=0.88 action="search"
+button x=272 y=28 id=49 scale=0.72 action="clear_text"
+
+label x=160 y=60 text="Quick Search" scale=0.6 align=CENTER
+window x=160 y=105 w=260 h=66 style=8
+
+button x=75 y=90 text="" id=105 scale=0.72 action="featured"
+{
+    label x=-50 y=0 text="Featured" scale=0.40 align=LEFT
+    image x=40 y=0 w=20 h=20 id=170
+}
+button x=160 y=90 text="" id=105 scale=0.72 action="downloads"
+{
+    label x=-50 y=0 text="Downloads" scale=0.38 align=LEFT
+    image x=40 y=0 w=20 h=20 id=163
+}
+button x=245 y=90 text="" id=105 scale=0.72 action="likes"
+{
+    label x=-50 y=0 text="Likes" scale=0.44 align=LEFT
+    image x=40 y=0 w=20 h=20 id=166
+}
+
+button x=75 y=120 w=110 h=30 text="" id=105 scale=0.72 action="trending"
+{
+    label x=-50 y=0 text="Trending" scale=0.40 align=LEFT
+    image x=40 y=0 w=20 h=20 id=171
+}
+button x=160 y=120 w=110 h=30 text="" id=105 scale=0.72 action="recent"
+{
+    label x=-50 y=0 text="Recent" scale=0.42 align=LEFT
+    image x=40 y=0 w=20 h=20 id=169
+}
+button x=245 y=120 w=110 h=30 text="" id=105 scale=0.72 action="magic"
+{
+    label x=-50 y=0 text="Magic" scale=0.48 align=LEFT
+    image x=40 y=0 w=20 h=20 id=167
+}
+
+window x=160 y=170 w=260 h=40 style=8
+
+# NA / EASY..INSANE (or Easy..Extreme Demon when Demon is active) / DEMON / AUTO
+button x=45 y=170 id=251 scale=0.6 action="diff_na" tag="diff_na"
+button x=78 y=170 id=252 scale=0.6 action="diff_1" tag="diff_1"
+button x=111 y=170 id=253 scale=0.6 action="diff_2" tag="diff_2"
+button x=144 y=170 id=254 scale=0.6 action="diff_3" tag="diff_3"
+button x=176 y=170 id=255 scale=0.6 action="diff_4" tag="diff_4"
+button x=209 y=170 id=256 scale=0.6 action="diff_5" tag="diff_5"
+button x=242 y=170 id=258 scale=0.6 action="diff_demon" tag="diff_demon"
+button x=275 y=170 id=267 scale=0.6 action="diff_auto" tag="diff_auto"
+
+button x=120 y=215 id=144 scale=0.8 action="openfilters"
+button x=160 y=215 id=31 scale=0.8 action="clearfilters"
+button x=200 y=215 id=424 scale=0.8 action="serverswitcher"

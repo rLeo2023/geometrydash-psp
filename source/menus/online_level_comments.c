@@ -10,6 +10,10 @@
 #include "menus/components/ui_rectangle.h"
 #include "main.h"
 #include "utils/folders.h"
+#include "utils/network.h"
+#include "menus/search_menu.h"
+#include "level_loading.h"
+#include <string.h>
 
 #include "state.h"
 
@@ -38,34 +42,162 @@ static UIScreen screen = {
     .isBottom = true,
 };
 
+static int comment_mode = 1; // 1 = Most Liked (default, gd3ds-2.1), 0 = Most Recent
+static bool reload_comments_flag = false;
+
 void exit_comments(UIElement* e) {
     yes_exit = true;
 }
 
+static void action_sort_likes(UIElement *e) {
+    if (comment_mode != 1) { comment_mode = 1; reload_comments_flag = true; }
+}
+static void action_sort_time(UIElement *e) {
+    if (comment_mode != 0) { comment_mode = 0; reload_comments_flag = true; }
+}
+static void action_refresh_comments(UIElement *e) {
+    reload_comments_flag = true;
+}
+
 static UIAction actions[] = {
-    { "exit", exit_comments }
+    { "exit", exit_comments },
+    { "sortlikes", action_sort_likes },
+    { "sorttime", action_sort_time },
+    { "refresh", action_refresh_comments },
 };
 
+#ifdef __PSP__
+#define MAX_ONLINE_COMMENTS 10
+typedef struct {
+    char username[48];
+    char content[192];
+    int percent;
+    int likes;
+    char timestamp[32];
+} ParsedComment;
+
+static ParsedComment parsed_comments[MAX_ONLINE_COMMENTS];
+static int parsed_comment_count = 0;
+
+static void parse_online_comments(const char *raw) {
+    parsed_comment_count = 0;
+    if (!raw || raw[0] == '\0' || strcmp(raw, "-1") == 0) return;
+
+    const char *hash = strchr(raw, '#');
+    size_t len = hash ? (size_t)(hash - raw) : strlen(raw);
+    char *buf = malloc(len + 1);
+    if (!buf) return;
+    memcpy(buf, raw, len);
+    buf[len] = '\0';
+
+    char *save_c = NULL;
+    char *item = strtok_r(buf, "|", &save_c);
+    while (item && parsed_comment_count < MAX_ONLINE_COMMENTS) {
+        ParsedComment *pc = &parsed_comments[parsed_comment_count];
+        memset(pc, 0, sizeof(*pc));
+        snprintf(pc->username, sizeof(pc->username), "Player");
+        snprintf(pc->timestamp, sizeof(pc->timestamp), "recently");
+
+        // Split comment part (~) and user part (:)
+        char *colon = strchr(item, ':');
+        if (colon) *colon = '\0';
+
+        // Parse comment part: key~val~key~val...
+        char *p = item;
+        while (p && *p) {
+            char *t1 = strchr(p, '~');
+            if (!t1) break;
+            *t1 = '\0';
+            int key = atoi(p);
+            char *v = t1 + 1;
+            char *t2 = strchr(v, '~');
+            if (t2) *t2 = '\0';
+            if (key == 2 && v[0]) {
+                char b64[256];
+                strncpy(b64, v, sizeof(b64) - 1);
+                b64[sizeof(b64) - 1] = '\0';
+                fix_base64_url(b64);
+                unsigned char dec[256];
+                int dlen = base64_decode(b64, dec);
+                if (dlen > 0) {
+                    if (dlen >= (int)sizeof(pc->content)) dlen = (int)sizeof(pc->content) - 1;
+                    memcpy(pc->content, dec, (size_t)dlen);
+                    pc->content[dlen] = '\0';
+                }
+            } else if (key == 4) pc->likes = atoi(v);
+            else if (key == 9 && v[0]) snprintf(pc->timestamp, sizeof(pc->timestamp), "%s ago", v);
+            else if (key == 10) pc->percent = atoi(v);
+            p = t2 ? (t2 + 1) : NULL;
+        }
+
+        // Parse user part: 1~username~9~icon...
+        if (colon) {
+            char *u = colon + 1;
+            while (u && *u) {
+                char *t1 = strchr(u, '~');
+                if (!t1) break;
+                *t1 = '\0';
+                int key = atoi(u);
+                char *v = t1 + 1;
+                char *t2 = strchr(v, '~');
+                if (t2) *t2 = '\0';
+                if (key == 1 && v[0]) snprintf(pc->username, sizeof(pc->username), "%s", v);
+                u = t2 ? (t2 + 1) : NULL;
+            }
+        }
+        if (pc->content[0]) parsed_comment_count++;
+        item = strtok_r(NULL, "|", &save_c);
+    }
+    free(buf);
+}
+#endif
+
 void online_comments_init() {
+    reload_comments_flag = false;
     ui_load_screen(&screen, actions, sizeof(actions) / sizeof(actions[0]), "romfs:/menus/online_level_comments.txt");
 
     ui_screen_open(&screen, ANIM_ZOOM_SUBTLE);
 
     list = (UIList *) ui_get_element_by_tag(&screen, "list");
 
+#ifdef __PSP__
+    parsed_comment_count = 0;
+    if (selected_online_level.id > 0) {
+        char *raw = NULL;
+        if (net_get_comments(&raw, selected_online_level.id, 0, comment_mode) > 0 && raw) {
+            parse_online_comments(raw);
+            free(raw);
+        }
+    }
+    int ccount = parsed_comment_count;
+#else
+    int ccount = ARRAY_LEN(comments);
+#endif
+
     if (list)
     {
-        for (int i = 0; i < ARRAY_LEN(comments); i++)
+        for (int i = 0; i < ccount; i++)
         {
             char username[256];
             char content[256];
             char timestamp[32];
-            int percent = comments[i].percent;
-            int likes = comments[i].likes;
-
+            int percent, likes;
+#ifdef __PSP__
+            strncpy(username, parsed_comments[i].username, sizeof(username) - 1);
+            strncpy(content, parsed_comments[i].content, sizeof(content) - 1);
+            strncpy(timestamp, parsed_comments[i].timestamp, sizeof(timestamp) - 1);
+            percent = parsed_comments[i].percent;
+            likes = parsed_comments[i].likes;
+#else
+            percent = comments[i].percent;
+            likes = comments[i].likes;
             strncpy(username, comments[i].username, sizeof(username) - 1);
             strncpy(content, comments[i].content, sizeof(content) - 1);
             strncpy(timestamp, comments[i].timestamp, sizeof(timestamp) - 1);
+#endif
+            username[sizeof(username) - 1] = '\0';
+            content[sizeof(content) - 1] = '\0';
+            timestamp[sizeof(timestamp) - 1] = '\0';
 
             truncate_filename(username, 13);
 
@@ -192,6 +324,12 @@ int online_comments_loop() {
     if (yes_exit) {        
         ui_unload_screen(&screen);
         return true;
+    }
+
+    if (reload_comments_flag) {
+        ui_unload_screen(&screen);
+        online_comments_init();
+        return false;
     }
     
     UIInput touch;

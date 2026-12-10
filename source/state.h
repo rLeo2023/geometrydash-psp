@@ -196,6 +196,10 @@ typedef struct {
     KeyInput old_input;
 
     DeathReason death_reason;
+#ifdef __PSP__
+    bool online_level;
+    bool verified_coins;
+#endif
 } GameState;
 
 #define CEILING_INVUL_TIME 0.15f
