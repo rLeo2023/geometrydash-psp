@@ -27,6 +27,8 @@ static const ObjectHitbox hitbox1330[] = {
 
 static const ChildSprite children1331[] = {
     { 891, -11.00, 0.00, 1.00, 1.00, 0, 0, -1, -1, 0.00, COLOR_TYPE_WHITE, 1.00 },
+    { 893, 12.00, 0.00, 1.00, 1.00, 0, 0, 2, 0, 0.00, COLOR_TYPE_WHITE, 1.00 },
+    { 894, 10.00, 0.00, 1.00, 1.00, 0, 0, 3, 0, 0.00, COLOR_TYPE_WHITE, 1.00 },
 };
 
 static const ObjectHitbox hitbox1331[] = {
