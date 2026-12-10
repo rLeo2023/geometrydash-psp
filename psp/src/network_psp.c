@@ -283,10 +283,16 @@ int net_download_file_cb(const char *url_in, const char *dest_path, net_progress
     host[hlen] = '\0';
 
     struct in_addr addr;
-    if (psp_resolve_host(host, &addr) < 0) return -1;
+    if (psp_resolve_host(host, &addr) < 0) {
+        psp_log("dl: resolve failed host=%s\n", host);
+        return -1;
+    }
 
     int sock = sceNetInetSocket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) return -1;
+    if (sock < 0) {
+        psp_log("dl: socket failed\n");
+        return -1;
+    }
 
     struct sockaddr_in sa;
     memset(&sa, 0, sizeof(sa));
@@ -295,6 +301,7 @@ int net_download_file_cb(const char *url_in, const char *dest_path, net_progress
     sa.sin_addr = addr;
 
     if (sceNetInetConnect(sock, (struct sockaddr *)&sa, sizeof(sa)) < 0) {
+        psp_log("dl: connect failed host=%s\n", host);
         sceNetInetClose(sock);
         return -1;
     }
@@ -329,6 +336,7 @@ int net_download_file_cb(const char *url_in, const char *dest_path, net_progress
             for (int i = 0; i + 3 < n; i++) {
                 if (buf[i] == '\r' && buf[i+1] == '\n' && buf[i+2] == '\r' && buf[i+3] == '\n') {
                     buf[i] = '\0';
+                    psp_log("dl: hdr=%.80s\n", buf);
                     const char *cl = strstr(buf, "Content-Length:");
                     if (!cl) cl = strstr(buf, "content-length:");
                     if (cl) content_len = atoi(cl + 15);
@@ -345,7 +353,7 @@ int net_download_file_cb(const char *url_in, const char *dest_path, net_progress
             fwrite(buf, 1, (size_t)n, f);
             total_written += n;
         }
-        if (cb && total_written - last_cb >= 65536) {
+        if (cb && total_written - last_cb >= 32768) {
             last_cb = total_written;
             cb(total_written, content_len, ud);
         }

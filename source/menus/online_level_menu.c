@@ -248,7 +248,7 @@ static void action_download_song(UIElement *e) {
 
     char url[256];
     url[0] = '\0';
-    if (selected_online_level.song_url[0]) {
+    if (strstr(selected_online_level.song_url, "http")) {
         strncpy(url, selected_online_level.song_url, sizeof(url) - 1);
         url[sizeof(url) - 1] = '\0';
     } else {
