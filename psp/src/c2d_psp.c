@@ -1409,6 +1409,13 @@ bool C3D_Init( size_t cmdBufSize )
 	sceGuClear( GU_COLOR_BUFFER_BIT );
 	sceGuFinish();
 	sceGuSync( 0, 0 );
+	sceGuSwapBuffers();
+
+	sceGuStart( GU_DIRECT, gu_list );
+	sceGuClearColor( 0 );
+	sceGuClear( GU_COLOR_BUFFER_BIT );
+	sceGuFinish();
+	sceGuSync( 0, 0 );
 
 	sceDisplayWaitVblankStart();
 	sceGuDisplay( GU_TRUE );
