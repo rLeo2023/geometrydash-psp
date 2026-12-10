@@ -1709,7 +1709,7 @@ int parse_string(const char *levelString) {
         bool force;
         if (ld->ldm_set > 0) force = true;
         else if (ld->ldm_set < 0) force = false;
-        else force = gmd_ldm || (objects.count > 35000);
+        else force = false;
         level_info.force_low_detail = force;
         if (level_info.force_low_detail) {
             if (!ldm_overridden) { ldm_saved = settingsState.lowDetailMode; ldm_overridden = true; }
