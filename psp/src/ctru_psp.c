@@ -943,6 +943,28 @@ void swkbdSetInitialText( SwkbdState *swkbd, const char *text ) { snprintf( swkb
 void swkbdSetValidation( SwkbdState *swkbd, SwkbdValidInput validInput, u32 filterFlags, u32 maxDigits ) { (void)swkbd; (void)validInput; (void)filterFlags; (void)maxDigits; }
 void swkbdSetButton( SwkbdState *swkbd, SwkbdButton button, const char *text, bool submit ) { (void)swkbd; (void)button; (void)text; (void)submit; }
 
+extern void psp_utility_frame( void (*update_cb)(void) );
+
+static bool osk_done_flag = false;
+static void osk_update_cb( void )
+{
+	switch( sceUtilityOskGetStatus())
+	{
+	case PSP_UTILITY_DIALOG_VISIBLE:
+		sceUtilityOskUpdate( 1 );
+		break;
+	case PSP_UTILITY_DIALOG_QUIT:
+		sceUtilityOskShutdownStart();
+		break;
+	case PSP_UTILITY_DIALOG_NONE:
+	case PSP_UTILITY_DIALOG_FINISHED:
+		osk_done_flag = true;
+		break;
+	default:
+		break;
+	}
+}
+
 SwkbdButton swkbdInputText( SwkbdState *swkbd, char *buf, size_t bufsize )
 {
 	if( !swkbd || !buf || bufsize == 0 )
@@ -987,31 +1009,9 @@ SwkbdButton swkbdInputText( SwkbdState *swkbd, char *buf, size_t bufsize )
 		return SWKBD_BUTTON_LEFT;
 	}
 
-	bool done = false;
-	while( !done )
-	{
-		C3D_FrameBegin( 0 );
-		C2D_TargetClear( bot, C2D_Color32( 20, 40, 100, 255 ));
-		C2D_SceneBegin( bot );
-		C2D_Flush();
-
-		switch( sceUtilityOskGetStatus())
-		{
-		case PSP_UTILITY_DIALOG_VISIBLE:
-			sceUtilityOskUpdate( 1 );
-			break;
-		case PSP_UTILITY_DIALOG_QUIT:
-			sceUtilityOskShutdownStart();
-			break;
-		case PSP_UTILITY_DIALOG_NONE:
-		case PSP_UTILITY_DIALOG_FINISHED:
-			done = true;
-			break;
-		default:
-			break;
-		}
-		C3D_FrameEnd( 0 );
-	}
+	osk_done_flag = false;
+	while( !osk_done_flag )
+		psp_utility_frame( osk_update_cb );
 
 	if( data.result == PSP_UTILITY_OSK_RESULT_CHANGED || data.result == PSP_UTILITY_OSK_RESULT_UNCHANGED )
 	{

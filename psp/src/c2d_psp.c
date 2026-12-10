@@ -1475,6 +1475,29 @@ void PSP_PresentPending( void )
 	psp_frame_wait_us = sceKernelGetSystemTimeLow() - t0;
 }
 
+static bool gu_state_dirty;
+
+void psp_utility_frame( void (*update_cb)(void) )
+{
+	if( frame_pending )
+	{
+		frame_pending = false;
+		sceGuSync( 0, 0 );
+		sceDisplayWaitVblankStart();
+		sceGuSwapBuffers();
+	}
+	sceGuStart( GU_DIRECT, gu_list );
+	sceGuClearColor( 0xFF642814 );
+	sceGuClear( GU_COLOR_BUFFER_BIT );
+	sceGuFinish();
+	sceGuSync( 0, 0 );
+	if( update_cb ) update_cb();
+	sceDisplayWaitVblankStart();
+	sceGuSwapBuffers();
+	last_vcount = sceDisplayGetVcount();
+	gu_state_dirty = true;
+}
+
 /*
 The game's loop presents here, at the top, and only then reads the pad and
 runs the frame: the picture goes up on the vblank with the input that arrived
@@ -1504,6 +1527,22 @@ bool C3D_FrameBegin( u8 flags )
 		PSP_PresentPending();
 	}
 	PSP_ListStart();
+	if( gu_state_dirty )
+	{
+		gu_state_dirty = false;
+		sceGuOffset( 2048 - PSP_SCR_W / 2, 2048 - PSP_SCR_H / 2 );
+		sceGuViewport( 2048, 2048, PSP_SCR_W, PSP_SCR_H );
+		sceGuEnable( GU_SCISSOR_TEST );
+		sceGuDisable( GU_DEPTH_TEST );
+		sceGuDepthMask( GU_TRUE );
+		sceGuDisable( GU_CULL_FACE );
+		sceGuDisable( GU_LIGHTING );
+		sceGuDisable( GU_ALPHA_TEST );
+		sceGuShadeModel( GU_SMOOTH );
+		sceGuEnable( GU_BLEND );
+		sceGuEnable( GU_TEXTURE_2D );
+		sceGuTexFunc( GU_TFX_MODULATE, GU_TCC_RGBA );
+	}
 	in_frame = true;
 	ge_tex_valid = false;
 	ge_clut = NULL;

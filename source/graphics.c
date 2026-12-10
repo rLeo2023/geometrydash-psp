@@ -2171,7 +2171,9 @@ void create_objects() {
 
                 float fade_scale = 1.f;
 
-                get_fade_vars(obj, calc_x, &fade_x, &fade_y, &fade_scale);
+                if (current_fading_effect != FADE_NONE || fade_val != 255) {
+                    get_fade_vars(obj, calc_x, &fade_x, &fade_y, &fade_scale);
+                }
 
                 // Handle saw rotation (custom key 97/98 overrides default random direction)
                 float spin_speed = 0.f;
@@ -2188,7 +2190,9 @@ void create_objects() {
                 }
                 
                 // Handle special fade types
-                get_special_fading_vars(obj, fade_val, &calc_x);
+                if (current_fading_effect != FADE_NONE || fade_val != 255) {
+                    get_special_fading_vars(obj, fade_val, &calc_x);
+                }
 
                 spawn_object_at(
                     obj,

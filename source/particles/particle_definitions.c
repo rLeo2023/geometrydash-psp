@@ -484,7 +484,11 @@ const ParticleDefinition level_complete_01 = {
     .finishParticleSizeVariance = 0.0f,
     .gravityx = 0.0f,
     .gravityy = 0.0f,
+#ifdef __PSP__
+    .maxParticles = 90,
+#else
     .maxParticles = 200,
+#endif
     .maxRadius = 100,
     .maxRadiusVariance = 0.0f,
     .minRadius = 0.0f,

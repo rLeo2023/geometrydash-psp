@@ -16,6 +16,7 @@
 #include "menus/components/ui_textbox.h"
 #include "menus/components/ui_button.h"
 #include "utils/keyboard.h"
+#include "utils/network.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -51,8 +52,9 @@ void action_open_disclaimer(UIElement* e) {
 }
 
 void action_open_server_switcher(UIElement* e) {
-    // in_server_switcher = true;
-    // server_switcher_init();
+#ifdef __PSP__
+    net_open_wifi_dialog();
+#endif
 }
 
 void action_open_filters(UIElement* e) {

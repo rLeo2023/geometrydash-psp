@@ -1,6 +1,7 @@
 #include "object_particles.h"
 #include "particles/particles.h"
 #include "state.h"
+#include "menus/settings.h"
 #include "main.h"
 #include "player/collision.h"
 #include "math_helpers.h"
@@ -131,6 +132,7 @@ static void remove_offscreen_object_particles() {
 }
 
 void update_object_particles(float dt) {
+    if (settingsState.particlesDisabled || settingsState.lowDetailMode) return;
     remove_offscreen_object_particles();
     for (size_t i = 0; i < MAX_OBJECT_PS; i++) {
         if (object_particle[i].occupied) {
@@ -152,6 +154,7 @@ void update_object_particles(float dt) {
 
 
 void draw_object_particles() {
+    if (settingsState.particlesDisabled || settingsState.lowDetailMode) return;
     for (size_t i = 0; i < MAX_OBJECT_PS; i++) {
         if (object_particle[i].occupied) {
             int obj = object_particle[i].id;

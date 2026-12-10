@@ -11,5 +11,6 @@ int net_get_song_info(char **out_data, int song_id);
 int net_get_comments(char **out_data, int level_id, int page, int mode);
 int net_download_file(const char *url, const char *dest_path);
 int net_download_file_cb(const char *url, const char *dest_path, net_progress_cb cb, void *ud);
+int net_open_wifi_dialog(void);
 #endif
 void soc_exit();
