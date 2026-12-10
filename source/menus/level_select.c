@@ -306,12 +306,18 @@ static void soon_refresh(void) {
 }
 #endif
 
+#ifdef __PSP__
+#define CARD_SCROLL_W 420
+#else
+#define CARD_SCROLL_W 320
+#endif
+
 void level_card_move_right(UIElement *e) {
-    e->x += 320;
+    e->x += CARD_SCROLL_W;
 }
 
 void level_card_move_left(UIElement *e) {
-    e->x -= 320;
+    e->x -= CARD_SCROLL_W;
 }
 
 void update_level_progress(int level, int card) {
@@ -463,7 +469,7 @@ void handle_card_movement() {
         }
 
         float start = (scroll_dir == 0) ? dragDistance : dragDistance * scroll_dir;
-        float end = (scroll_dir == 0) ? 0 : 320;
+        float end = (scroll_dir == 0) ? 0 : CARD_SCROLL_W;
 
         float fade_value = easeValue(ELASTIC_OUT, start, end, anim_time, anim_duration, 0.6f);
 
@@ -471,7 +477,7 @@ void handle_card_movement() {
         anim_time += 0.016666f;
 
         ui_set_pos_on_tag(&default_screen, value, LEVEL_CARD_Y_POS, "level_card");
-        ui_set_pos_on_tag(&default_screen, value - 320 * scroll_dir, LEVEL_CARD_Y_POS, "level_card_2");
+        ui_set_pos_on_tag(&default_screen, value - CARD_SCROLL_W * scroll_dir, LEVEL_CARD_Y_POS, "level_card_2");
     }
 }
 
@@ -762,7 +768,7 @@ void level_select_loop() {
                 }
 
                 ui_set_pos_on_tag(&default_screen, 160 + dragDistance, LEVEL_CARD_Y_POS, "level_card");
-                ui_set_pos_on_tag(&default_screen, 160 + dragDistance + (dragDir * 320), LEVEL_CARD_Y_POS, "level_card_2");
+                ui_set_pos_on_tag(&default_screen, 160 + dragDistance + (dragDir * CARD_SCROLL_W), LEVEL_CARD_Y_POS, "level_card_2");
             } else {
                 dragDir = 0;
 

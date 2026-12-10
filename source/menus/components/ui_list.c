@@ -179,6 +179,12 @@ static void ui_list_draw(UIElement* e, UITransform *transform) {
         UITransform t = *transform;
         t.y += (y + (item->h * 0.5f)) * transform->scaleY;
 
+        float item_hh = item->h * 0.5f * transform->scaleY;
+        if (t.y + item_hh <= scissor_y || t.y - item_hh >= scissor_y + height) {
+            y += item->h;
+            continue;
+        }
+
         item->w = e->w;
 
         ui_draw_tree(item, &t);

@@ -98,6 +98,8 @@ static char *extract_kv_field(const char *raw, int want_key) {
 
 static void action_play(UIElement *e) {
     if (selected_online_level.id <= 0) return;
+    stop_mp3();
+    playing_menu_loop = false;
     play_sfx(&play_sound, 1);
 
     char *raw = NULL;
@@ -168,6 +170,7 @@ static void action_play(UIElement *e) {
         char save_name[64];
         snprintf(save_name, sizeof(save_name), "%d.gmd", selected_online_level.id);
         load_level_progress(save_name);
+        level_data.ldm_set = settingsState.lowDetailMode ? 1 : -1;
         strncpy(state.custom_level_path, out_path, sizeof(state.custom_level_path) - 1);
         state.custom_level_path[sizeof(state.custom_level_path) - 1] = '\0';
         level_data.stars = selected_online_level.stars;
@@ -426,6 +429,11 @@ void online_menu_loop() {
         }
     }
 #endif
+
+    if (!playing_menu_loop) {
+        play_mp3("romfs:/songs/menuLoop.mp3", true, 0);
+        playing_menu_loop = true;
+    }
 
     set_fade_status(FADE_STATUS_IN);
     while (aptMainLoop()) {

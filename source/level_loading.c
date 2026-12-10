@@ -1623,29 +1623,24 @@ int parse_string(const char *levelString) {
     char **sections = NULL;
     if (levelString) {
         size_t n = strlen(levelString);
-        section_buf = malloc(n + 1);
-        if (section_buf) {
-            memcpy(section_buf, levelString, n + 1);
-            char *end = section_buf + n;
-            for (char *q = section_buf; q < end; q++) if (*q == ';') *q = '\0';
-            // the sections, skipping the empty ones (the tokenizer this
-            // replaces dropped them too: the indices must not move)
-            int cnt = 1;
-            for (char *q = section_buf; q < end; q++) if (!*q && q + 1 < end) cnt++;
-            sections = malloc(sizeof(char *) * cnt);
-            if (sections) {
-                int k = 0;
-                char *q = section_buf;
-                while (q < end) {
-                    if (*q) {
-                        sections[k++] = q;
-                        while (q < end && *q) q++;
-                    } else {
-                        q++;
-                    }
+        char *work = (char *)levelString;
+        char *end = work + n;
+        for (char *q = work; q < end; q++) if (*q == ';') *q = '\0';
+        int cnt = 1;
+        for (char *q = work; q < end; q++) if (!*q && q + 1 < end) cnt++;
+        sections = malloc(sizeof(char *) * cnt);
+        if (sections) {
+            int k = 0;
+            char *q = work;
+            while (q < end) {
+                if (*q) {
+                    sections[k++] = q;
+                    while (q < end && *q) q++;
+                } else {
+                    q++;
                 }
-                sectionCount = k;
             }
+            sectionCount = k;
         }
     }
     if (!sections) sectionCount = 0;
@@ -1679,7 +1674,7 @@ int parse_string(const char *levelString) {
     // Probe the actual malloc heap (psp_max_free_block), not kernel memory,
     // and refuse to allocate if the level's estimated footprint won't fit.
     {
-        size_t est_bytes = (size_t)totalCount * 95u + 1536u * 1024u;
+        size_t est_bytes = (size_t)totalCount * 62u + 512u * 1024u;
         size_t max_free = psp_max_free_block();
         if (max_free < est_bytes) {
             output_log("Level too large for available RAM: %d objs (est %u KB, max free %u KB)\n",
@@ -2160,6 +2155,7 @@ void unload_level() {
     v2_sheet_need(false);
     spiders_sheet_need(false);
     p21_sheet_need(false);
+    background_sheet_free();
 #endif
     text_objects_clear();
     level_fonts_free();

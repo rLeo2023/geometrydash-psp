@@ -1771,7 +1771,7 @@ void psp_frame_overlay(void) {
         last = now;
     }
 
-    if (!settingsState.showFps || psp_loading_screen) return;
+    if (!settingsState.showFps || psp_loading_screen || game_state != STATE_GAME) return;
     PSP_OverlayBegin(top, bot);
     C2D_ViewReset();
     change_blending(false);

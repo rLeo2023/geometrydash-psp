@@ -47,6 +47,7 @@ static const SongEntries songs[] = {
 #ifdef __PSP__
     { "Geometrical Dominator", "Waterflame" },
     { "Deadlocked", "F-777" },
+    { "Fingerdash", "MDK" },
 #endif
 };
 

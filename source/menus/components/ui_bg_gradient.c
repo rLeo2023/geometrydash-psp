@@ -65,8 +65,13 @@ UIElement *ui_create_bg_gradient_from_props(const UIContext *ctx, const UIProper
     ui_element_apply_properties(&bg_gradient->base, ctx, props);
 
     // Those have to be hardcoded
+#ifdef __PSP__
+    ui_element_set_position((UIElement *) bg_gradient, -40, 0);
+    ui_element_set_scale_xy((UIElement *) bg_gradient, BG_GRADIENT_XSCALE * 1.35f, BG_GRADIENT_YSCALE);
+#else
     ui_element_set_position((UIElement *) bg_gradient, 0, 0);
     ui_element_set_scale_xy((UIElement *) bg_gradient, BG_GRADIENT_XSCALE, BG_GRADIENT_YSCALE);
+#endif
 
     // Scale is hardcoded
     ui_image_set_tint(bg_gradient, ui_prop_color(props, "color", ABGR8(255, 255, 255, 255)));

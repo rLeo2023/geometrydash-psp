@@ -1,10 +1,8 @@
 darken x=0 y=0 opacity=0.4 darkenTime=0.5 tag="darken"
 
+# the table's middle is transparent: fill it with the stats' brown behind the frame
+rectangle x=160 y=120 w=230 h=152 color="#a15830"
 image x=160 y=120 id=21 sheet=1 scale=0.9
-
-# the table's middle is transparent: fill it with the stats' brown, right up
-# to the frame (the panel's inner area is 49..271 x 49..186 at scale 0.9)
-rectangle x=160 y=117 w=222 h=137 color="#a15830"
 
 button x=24 y=28 id=8 action="exit" keyBinds="B"
 

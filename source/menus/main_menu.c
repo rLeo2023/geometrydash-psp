@@ -251,7 +251,24 @@ void reset_players() {
     title_screen_player.upside_down = false;
     state.speed = random_int(0, SPEED_COUNT - 1);
     title_screen_player.rotation = 0;
+#ifdef __PSP__
+    title_screen_player.robot = false;
+    title_screen_player.spider = false;
+    {
+        int gm = random_int(0, GAMEMODE_COUNT + 1);
+        if (gm == GAMEMODE_COUNT) {
+            set_gamemode(&title_screen_player, GAMEMODE_PLAYER);
+            title_screen_player.robot = true;
+        } else if (gm == GAMEMODE_COUNT + 1) {
+            set_gamemode(&title_screen_player, GAMEMODE_PLAYER);
+            title_screen_player.spider = true;
+        } else {
+            set_gamemode(&title_screen_player, gm);
+        }
+    }
+#else
     set_gamemode(&title_screen_player, random_int(0, GAMEMODE_COUNT - 1));
+#endif
     set_mini(&title_screen_player, random_int(0,1));
 
     title_screen_player.player_icons.cube = random_int(1, ICON_COUNT_PLAYER - 1);
@@ -396,6 +413,10 @@ void main_menu_loop() {
     }
 
     set_fade_status(FADE_STATUS_IN);
+#ifdef __PSP__
+    robots_sheet_need(true);
+    spiders_sheet_need(true);
+#endif
 
     if (!playing_menu_loop) {
                 play_mp3("romfs:/songs/menuLoop.mp3", true, 0);
@@ -588,6 +609,7 @@ void main_menu_loop() {
                 state.camera_y = SCREEN_HEIGHT_AREA;
 
                 // Same trick as in game, the player floats in front of the screen
+#ifndef __PSP__
                 begin_eye_layer(DEPTH_LEVEL);
                 draw_player_effects();
                 change_blending(true);
@@ -596,6 +618,7 @@ void main_menu_loop() {
                 change_blending(false);
                 draw_player(&title_screen_player);
                 end_eye_layer();
+#endif
 
                 C2D_ViewScale(1/SCALE, 1/SCALE);
 
@@ -725,6 +748,8 @@ void main_menu_loop() {
         }
     }
 #ifdef __PSP__
+    robots_sheet_need(false);
+    spiders_sheet_need(false);
     profile_assets_free();
 #endif
 

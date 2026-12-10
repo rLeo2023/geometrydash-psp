@@ -1862,6 +1862,14 @@ static C2D_SpriteSheet background_sheet(int id) {
     }
     return bg_one;
 }
+
+void background_sheet_free(void) {
+    if (bg_one) {
+        C2D_SpriteSheetFree(bg_one);
+        bg_one = NULL;
+    }
+    bg_one_id = -1;
+}
 #endif
 
 void draw_background(float x, float y) {
