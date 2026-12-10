@@ -23,6 +23,7 @@
 #include "utils/json_config.h"
 #include "level_loading.h"
 #include "save/saving.h"
+#include "menus/settings.h"
 #include "state.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -133,6 +134,8 @@ static void action_play(UIElement *e) {
             "<k>psp_sa</k><s>%s</s>"
             "<k>psp_ss</k><s>%s</s>"
             "<k>psp_vc</k><i>%d</i>"
+            "<k>psp_cn</k><i>%d</i>"
+            "<k>psp_ldm</k><i>%d</i>"
             "<k>psp_ft</k><i>%d</i>"
             "<k>psp_ep</k><i>%d</i>"
             "<k>psp_gv</k><i>%d</i>",
@@ -148,6 +151,8 @@ static void action_play(UIElement *e) {
             selected_online_level.song_artist,
             selected_online_level.song_size,
             selected_online_level.verified_coins,
+            selected_online_level.coins,
+            selected_online_level.has_ldm,
             selected_online_level.featured,
             selected_online_level.epic,
             selected_online_level.game_version);
@@ -253,6 +258,10 @@ static void action_download_song(UIElement *e) {
         if (btn) btn->enabled = false;
     }
 }
+static void action_level_options(UIElement *e) {
+    settingsState.lowDetailMode = !settingsState.lowDetailMode;
+    if (e) e->opacity = settingsState.lowDetailMode ? 1.0f : 0.55f;
+}
 #endif
 
 static UIAction actions[] = {
@@ -260,6 +269,7 @@ static UIAction actions[] = {
 #ifdef __PSP__
     {"play", action_play },
     {"download", action_download_song },
+    {"leveloptions", action_level_options },
 #endif
     {"info", action_open_info },
     {"comments", action_open_comments },
@@ -299,15 +309,39 @@ void online_menu_loop() {
             ui_label_set_text(l, buf);
         }
 
+        UIImage *glow = (UIImage *) ui_get_element_by_tag(&default_screen, "glow");
+        if (glow) {
+            int ds = selected_online_level.diff_sprite;
+            bool is_demon = (ds == 258 || ds == 260 || ds == 262 || ds == 264 || ds == 266);
+            if (selected_online_level.epic > 0)
+                glow->base.y = is_demon ? 71.0f : 73.0f;
+            else
+                glow->base.y = is_demon ? 73.5f : 73.0f;
+            if (selected_online_level.epic == 3) {
+                ui_image_set_image(glow, 68, 0); // Mythic
+                glow->base.enabled = true;
+            } else if (selected_online_level.epic == 2) {
+                ui_image_set_image(glow, 69, 0); // Legendary
+                glow->base.enabled = true;
+            } else if (selected_online_level.epic == 1) {
+                ui_image_set_image(glow, 70, 0); // Epic
+                glow->base.enabled = true;
+            } else if (selected_online_level.featured > 0) {
+                ui_image_set_image(glow, 72, 0); // Featured
+                glow->base.enabled = true;
+            } else {
+                glow->base.enabled = false;
+            }
+        }
         UIImage *df = (UIImage *) ui_get_element_by_tag(&default_screen, "difficultyface");
         if (df) ui_image_set_image(df, selected_online_level.diff_sprite, 0);
 
-        l = (UILabel *) ui_get_element_by_tag(&default_screen, "ratebadge");
-        if (l) {
-            if (selected_online_level.epic > 0) ui_label_set_text(l, "<#ff9020>EPIC</>");
-            else if (selected_online_level.featured > 0) ui_label_set_text(l, "<#ffe040>FEATURED</>");
-            else ui_label_set_text(l, "");
+        UIElement *ldm_btn = ui_get_element_by_tag(&default_screen, "ldmbtn");
+        if (ldm_btn) {
+            ldm_btn->enabled = (selected_online_level.has_ldm != 0 || selected_online_level.object_count > 35000);
+            ldm_btn->opacity = settingsState.lowDetailMode ? 1.0f : 0.55f;
         }
+
         l = (UILabel *) ui_get_element_by_tag(&default_screen, "v22warn");
         if (l) {
             if (selected_online_level.game_version > 21)
@@ -319,9 +353,21 @@ void online_menu_loop() {
         if (spb) spb->enabled = false;
 
         l = (UILabel *) ui_get_element_by_tag(&default_screen, "downloadcount");
-        if (l) { snprintf(buf, sizeof(buf), "%d", selected_online_level.downloads); ui_label_set_text(l, buf); }
+        if (l) {
+            int n = selected_online_level.downloads;
+            if (n >= 1000000) snprintf(buf, sizeof(buf), "%.1fM", n / 1000000.f);
+            else if (n >= 10000) snprintf(buf, sizeof(buf), "%dK", n / 1000);
+            else snprintf(buf, sizeof(buf), "%d", n);
+            ui_label_set_text(l, buf);
+        }
         l = (UILabel *) ui_get_element_by_tag(&default_screen, "likecount");
-        if (l) { snprintf(buf, sizeof(buf), "%d", selected_online_level.likes); ui_label_set_text(l, buf); }
+        if (l) {
+            int n = selected_online_level.likes;
+            if (n >= 1000000) snprintf(buf, sizeof(buf), "%.1fM", n / 1000000.f);
+            else if (n >= 10000) snprintf(buf, sizeof(buf), "%dK", n / 1000);
+            else snprintf(buf, sizeof(buf), "%d", n);
+            ui_label_set_text(l, buf);
+        }
         l = (UILabel *) ui_get_element_by_tag(&default_screen, "length");
         if (l) ui_label_set_text(l, selected_online_level.length);
         l = (UILabel *) ui_get_element_by_tag(&default_screen, "levelid");
@@ -341,6 +387,26 @@ void online_menu_loop() {
             if (npv) { snprintf(buf, sizeof(buf), "%d%%", ld.normal_progress); ui_label_set_text(npv, buf); }
             if (pp) { pp->value = (float)ld.practice_progress; ui_progress_bar_set_tint(pp, C2D_Color32(0, 255, 255, 255)); }
             if (ppv) { snprintf(buf, sizeof(buf), "%d%%", ld.practice_progress); ui_label_set_text(ppv, buf); }
+
+            // User coin slots under difficulty face
+            static const char *ctags[3] = { "usercoin_1", "usercoin_2", "usercoin_3" };
+            bool got[3] = { ld.coin1, ld.coin2, ld.coin3 };
+            int ncoins = selected_online_level.coins;
+            if (ncoins < 0) ncoins = 0; else if (ncoins > 3) ncoins = 3;
+            for (int ci = 0; ci < 3; ci++) {
+                UIImage *cimg = (UIImage *) ui_get_element_by_tag(&default_screen, ctags[ci]);
+                if (!cimg) continue;
+                if (ci < ncoins) {
+                    cimg->base.enabled = true;
+                    if (selected_online_level.verified_coins) {
+                        ui_image_set_tint(cimg, got[ci] ? C2D_Color32(255, 255, 255, 255) : C2D_Color32(140, 140, 140, 255));
+                    } else {
+                        ui_image_set_tint(cimg, got[ci] ? USER_COIN_UNRATED_TINT : USER_COIN_UNRATED_EMPTY_TINT);
+                    }
+                } else {
+                    cimg->base.enabled = false;
+                }
+            }
         }
 
         l = (UILabel *) ui_get_element_by_tag(&default_screen, "songname");

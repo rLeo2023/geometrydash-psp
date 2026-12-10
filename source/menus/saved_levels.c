@@ -268,7 +268,9 @@ static void parse_online_search_results(const char *raw) {
                 case 25: is_auto = (v[0] == '1') ? 1 : 0; break;
                 case 30: e->copied_id = atoi(v); break;
                 case 35: e->song_id = atoi(v); break;
+                case 37: e->coins = atoi(v); break;
                 case 38: e->verified_coins = (v[0] == '1') ? 1 : 0; break;
+                case 40: e->has_ldm = (v[0] == '1') ? 1 : 0; break;
                 case 42: e->epic = atoi(v); break;
                 case 43: e->demon_diff = atoi(v); break;
                 case 45: e->object_count = atoi(v); break;
@@ -337,6 +339,8 @@ static void load_local_saved_levels(void) {
         if ((v = extract_gmd_key(buf, "psp_sa", "s")))   { snprintf(e->song_artist, sizeof(e->song_artist), "%s", v); free(v); }
         if ((v = extract_gmd_key(buf, "psp_ss", "s")))   { snprintf(e->song_size, sizeof(e->song_size), "%s", v); free(v); }
         if ((v = extract_gmd_key(buf, "psp_vc", "i")))   { e->verified_coins = atoi(v); free(v); }
+        if ((v = extract_gmd_key(buf, "psp_cn", "i")))   { e->coins = atoi(v); free(v); }
+        if ((v = extract_gmd_key(buf, "psp_ldm", "i")))  { e->has_ldm = atoi(v); free(v); }
         if ((v = extract_gmd_key(buf, "psp_ft", "i")))   { e->featured = atoi(v); free(v); }
         if ((v = extract_gmd_key(buf, "psp_ep", "i")))   { e->epic = atoi(v); free(v); }
         if ((v = extract_gmd_key(buf, "psp_gv", "i")))   { e->game_version = atoi(v); free(v); }
@@ -419,7 +423,9 @@ void saved_levels_loop() {
 #ifdef __PSP__
             strncpy(name, online_results[i].name, sizeof(name) - 1);
             strncpy(creator, online_results[i].creator, sizeof(creator) - 1);
-            snprintf(song, sizeof(song), "<#f982ff>%s", online_results[i].song_name);
+            snprintf(song, sizeof(song), "%s%s",
+                     online_results[i].song_id > 0 ? "<#f982ff>" : "<#60abef>",
+                     online_results[i].song_name);
             strncpy(length, online_results[i].length, sizeof(length) - 1);
             downloads = online_results[i].downloads;
             likes = online_results[i].likes;
@@ -456,7 +462,7 @@ void saved_levels_loop() {
                 if (name_label) {
                     ui_label_set_text(name_label, name);
                     ui_element_set_position((UIElement *) name_label, -list_width + 50, -17);
-                    ui_element_set_scale((UIElement *) name_label, 0.54f);
+                    ui_element_set_scale((UIElement *) name_label, 0.45f);
 
                     ui_element_add_child(card, (UIElement *) name_label);
                 }
@@ -537,6 +543,29 @@ void saved_levels_loop() {
                     ui_element_add_child(card, (UIElement *) star_value);
                 }
 
+#ifdef __PSP__
+                {
+                    int glow_id = 0;
+                    if (online_results[i].epic == 3) glow_id = 68;
+                    else if (online_results[i].epic == 2) glow_id = 69;
+                    else if (online_results[i].epic == 1) glow_id = 70;
+                    else if (online_results[i].featured > 0) glow_id = 72;
+                    if (glow_id > 0) {
+                        int ds = online_results[i].diff_sprite;
+                        bool is_demon = (ds == 258 || ds == 260 || ds == 262 || ds == 264 || ds == 266);
+                        UIImage *glow = ui_create_image(&default_screen.ctx);
+                        if (glow) {
+                            float gy = (online_results[i].epic > 0)
+                                       ? (is_demon ? -9.5f : -8.5f)
+                                       : -8.5f;
+                            ui_image_set_image(glow, glow_id, 0);
+                            ui_element_set_position((UIElement *) glow, -list_width + 30, gy);
+                            ui_element_set_scale((UIElement *) glow, 0.78f);
+                            ui_element_add_child(card, (UIElement *) glow);
+                        }
+                    }
+                }
+#endif
                 UIImage *difficulty_face = ui_create_image(&default_screen.ctx);
                 if (difficulty_face) {
 #ifdef __PSP__

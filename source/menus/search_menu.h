@@ -22,6 +22,8 @@ typedef struct {
     int demon_diff;
     int copied_id;
     int object_count;
+    int coins;
+    int has_ldm;
 } OnlineLevelEntry;
 
 extern bool online_search_mode;

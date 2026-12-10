@@ -1212,6 +1212,13 @@ int parse_gd_object(const char *objStr, int obj) {
     for (int i = 0; i + 1 < count; i += 2) {
         int key = atoi(tokens[i]);
         const char *valStr = tokens[i + 1];
+#ifdef __PSP__
+        if (key == 103 && settingsState.lowDetailMode && parse_bool(valStr)) {
+            objects.id[obj] = 0;
+            free(tokens); free(obuf);
+            return 1;
+        }
+#endif
         GDValueType type = get_value_type_for_key(key);
         GDValue val;
 

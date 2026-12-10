@@ -8,15 +8,18 @@ image x=36 y=205 id=178 psphide=1
 image x=284 y=205 id=178 sx=-1.0 psphide=1
 
 # Level info (left column, clear of center bars)
+image id=72 sheet=0 x=26 y=76 scale=0.82 tag="glow"
 image id=251 sheet=0 x=26 y=78 scale=0.82 tag="difficultyface"
-label x=26 y=104 text="" font=0 scale=0.30 align=CENTER tag="ratebadge"
-image id=58 x=-2 y=120 scale=0.52
-label x=8 y=120 text="N/A" font=0 scale=0.33 align=LEFT tag="downloadcount"
-image id=97 x=-2 y=136 scale=0.52 tag="thumbsup"
-label x=8 y=136 text="N/A" font=0 scale=0.33 align=LEFT tag="likecount"
-image id=197 x=-2 y=152 scale=0.52
-label x=8 y=152 text="N/A" font=0 scale=0.33 align=LEFT tag="length"
-label x=26 y=168 font=1 text="<#78aaf0>ID: N/A</>" scale=0.58 align=CENTER tag="levelid"
+image id=417 sheet=0 x=16 y=110 scale=0.14 tag="usercoin_1"
+image id=417 sheet=0 x=26 y=110 scale=0.14 tag="usercoin_2"
+image id=417 sheet=0 x=36 y=110 scale=0.14 tag="usercoin_3"
+image id=58 x=-2 y=122 scale=0.52
+label x=8 y=122 text="N/A" font=0 scale=0.33 align=LEFT tag="downloadcount"
+image id=97 x=-2 y=138 scale=0.52 tag="thumbsup"
+label x=8 y=138 text="N/A" font=0 scale=0.33 align=LEFT tag="likecount"
+image id=197 x=-2 y=154 scale=0.52
+label x=8 y=154 text="N/A" font=0 scale=0.33 align=LEFT tag="length"
+label x=26 y=170 font=1 text="<#78aaf0>ID: N/A</>" scale=0.58 align=CENTER tag="levelid"
 
 # Play button & progress bars (center)
 button x=160 y=82 id=139 sheet=0 scale=0.88 action="play" keyBinds="A,START"
@@ -35,6 +38,7 @@ label x=160 y=176 text="" font=1 scale=0.62 align=CENTER tag="v22warn"
 button x=318 y=30 id=49 sheet=0 scale=0.82 action="deletelevel"
 button x=318 y=74 id=202 sheet=0 scale=0.82 action="reload"
 button x=318 y=118 id=24 sheet=0 scale=0.82 action="comments"
+button x=318 y=162 id=142 sheet=0 scale=0.82 action="leveloptions" tag="ldmbtn"
 button x=-12 y=214 id=90 sheet=0 scale=0.82 action="info"
 
 # Song box (bottom center, widened so long titles never overlap download button)
