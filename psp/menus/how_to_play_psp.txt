@@ -34,4 +34,4 @@ label x=160 y=158 text="Tap while touching <p>a <#FFFF00>Jump Orb</> to use<p>it
 label x=160 y=158 text="<#599cff>Practice mode</> lets<p>you place <#00FF00>checkpoints</>.<p><p>Enter it from the<p>pause menu." tag="page7" scale=0.5 align=CENTER
 label x=160 y=158 text="You can place them <p>manually, or use <p>the <#00FF00>auto-checkpoints</><p>feature." tag="page8" scale=0.5 align=CENTER
 
-windowbutton x=282 y=208 w=72 h=28 text="Next" action="next" tag="nextbutton" style=5 keyBinds="A" textScale=0.65
+windowbutton x=270 y=208 w=96 h=28 text="Next" action="next" tag="nextbutton" style=5 keyBinds="A" textScale=0.52

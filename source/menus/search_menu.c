@@ -20,6 +20,7 @@
 #include <string.h>
 
 bool online_search_mode = false;
+bool online_search_dirty = true;
 int online_search_type = 6;
 char online_search_query[64] = "";
 int online_search_page = 0;
@@ -66,6 +67,7 @@ void action_clear_filters(UIElement* e) {
 
 static void start_online_search(int type, const char *query) {
     online_search_mode = true;
+    online_search_dirty = true;
     online_search_type = type;
     online_search_page = 0;
     if (query) {

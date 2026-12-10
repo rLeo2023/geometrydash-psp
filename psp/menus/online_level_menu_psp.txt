@@ -10,16 +10,17 @@ image x=284 y=205 id=178 sx=-1.0 psphide=1
 # Level info (left column, clear of center bars)
 image id=72 sheet=0 x=26 y=76 scale=0.82 tag="glow"
 image id=251 sheet=0 x=26 y=78 scale=0.82 tag="difficultyface"
-image id=417 sheet=0 x=16 y=110 scale=0.14 tag="usercoin_1"
-image id=417 sheet=0 x=26 y=110 scale=0.14 tag="usercoin_2"
-image id=417 sheet=0 x=36 y=110 scale=0.14 tag="usercoin_3"
-image id=58 x=-2 y=122 scale=0.52
-label x=8 y=122 text="N/A" font=0 scale=0.33 align=LEFT tag="downloadcount"
-image id=97 x=-2 y=138 scale=0.52 tag="thumbsup"
-label x=8 y=138 text="N/A" font=0 scale=0.33 align=LEFT tag="likecount"
-image id=197 x=-2 y=154 scale=0.52
-label x=8 y=154 text="N/A" font=0 scale=0.33 align=LEFT tag="length"
-label x=26 y=170 font=1 text="<#78aaf0>ID: N/A</>" scale=0.58 align=CENTER tag="levelid"
+label x=26 y=103 text="" font=0 scale=0.28 align=CENTER tag="demontype"
+image id=417 sheet=0 x=16 y=114 scale=0.14 tag="usercoin_1"
+image id=417 sheet=0 x=26 y=114 scale=0.14 tag="usercoin_2"
+image id=417 sheet=0 x=36 y=114 scale=0.14 tag="usercoin_3"
+image id=58 x=-2 y=126 scale=0.52
+label x=8 y=126 text="N/A" font=0 scale=0.33 align=LEFT tag="downloadcount"
+image id=97 x=-2 y=141 scale=0.52 tag="thumbsup"
+label x=8 y=141 text="N/A" font=0 scale=0.33 align=LEFT tag="likecount"
+image id=197 x=-2 y=156 scale=0.52
+label x=8 y=156 text="N/A" font=0 scale=0.33 align=LEFT tag="length"
+label x=26 y=171 font=1 text="<#78aaf0>ID: N/A</>" scale=0.58 align=CENTER tag="levelid"
 
 # Play button & progress bars (center)
 button x=160 y=82 id=139 sheet=0 scale=0.88 action="play" keyBinds="A,START"

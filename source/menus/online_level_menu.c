@@ -66,6 +66,13 @@ static void action_delete_level(UIElement *e) {
 }
 
 void delete_level(){
+#ifdef __PSP__
+    if (selected_online_level.id > 0) {
+        char path[256];
+        snprintf(path, sizeof(path), "%s/%d.gmd", SAVED_LEVELS_DIR, selected_online_level.id);
+        remove(path);
+    }
+#endif
     exit_flag = true;
     set_fade_status(FADE_STATUS_OUT);
 }
@@ -159,6 +166,7 @@ static void action_play(UIElement *e) {
             "<k>psp_vc</k><i>%d</i>"
             "<k>psp_cn</k><i>%d</i>"
             "<k>psp_ldm</k><i>%d</i>"
+            "<k>psp_obj</k><i>%d</i>"
             "<k>psp_ft</k><i>%d</i>"
             "<k>psp_ep</k><i>%d</i>"
             "<k>psp_gv</k><i>%d</i>",
@@ -176,6 +184,7 @@ static void action_play(UIElement *e) {
             selected_online_level.verified_coins,
             selected_online_level.coins,
             selected_online_level.has_ldm,
+            selected_online_level.object_count,
             selected_online_level.featured,
             selected_online_level.epic,
             selected_online_level.game_version);
@@ -212,6 +221,7 @@ static u64 song_dl_start_tick = 0;
 
 static void song_dl_progress(int downloaded, int total, void *ud) {
     (void)ud;
+    hidScanInput();
     int pct = (total > 0) ? (int)((long long)downloaded * 100 / total) : 0;
     if (pct > 100) pct = 100;
     u64 elapsed_ms = (svcGetSystemTick() - song_dl_start_tick) / CPU_TICKS_PER_MSEC;
@@ -359,6 +369,20 @@ void online_menu_loop() {
         }
         UIImage *df = (UIImage *) ui_get_element_by_tag(&default_screen, "difficultyface");
         if (df) ui_image_set_image(df, selected_online_level.diff_sprite, 0);
+
+        l = (UILabel *) ui_get_element_by_tag(&default_screen, "demontype");
+        if (l) {
+            const char *dt = "";
+            switch (selected_online_level.diff_sprite) {
+                case 260: dt = "Easy Demon"; break;
+                case 262: dt = "Medium Demon"; break;
+                case 258: dt = "Hard Demon"; break;
+                case 264: dt = "Insane Demon"; break;
+                case 266: dt = "Extreme Demon"; break;
+                default: break;
+            }
+            ui_label_set_text(l, dt);
+        }
 
         UIElement *ldm_btn = ui_get_element_by_tag(&default_screen, "ldmbtn");
         if (ldm_btn) {

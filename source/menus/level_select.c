@@ -432,9 +432,15 @@ void update_level_progress(int level, int card) {
     ui_label_set_text(normal_progval, normal);
     ui_label_set_text(practice_progval, practice);
     
-    ui_image_set_image(coin_1, (data->coin1 ? MENU_COIN_FILLED_ID : MENU_COIN_UNFILLED_ID), 0);
-    ui_image_set_image(coin_2, (data->coin2 ? MENU_COIN_FILLED_ID : MENU_COIN_UNFILLED_ID), 0);
-    ui_image_set_image(coin_3, (data->coin3 ? MENU_COIN_FILLED_ID : MENU_COIN_UNFILLED_ID), 0);
+    bool show_coins = (level_select_extras != 2);
+    coin_1->base.enabled = show_coins;
+    coin_2->base.enabled = show_coins;
+    coin_3->base.enabled = show_coins;
+    if (show_coins) {
+        ui_image_set_image(coin_1, (data->coin1 ? MENU_COIN_FILLED_ID : MENU_COIN_UNFILLED_ID), 0);
+        ui_image_set_image(coin_2, (data->coin2 ? MENU_COIN_FILLED_ID : MENU_COIN_UNFILLED_ID), 0);
+        ui_image_set_image(coin_3, (data->coin3 ? MENU_COIN_FILLED_ID : MENU_COIN_UNFILLED_ID), 0);
+    }
 }
 
 void update_level_name(int level, int card) {

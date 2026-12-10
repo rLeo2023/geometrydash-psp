@@ -221,7 +221,7 @@ Setting settings[] = {
     {
         .id = "noclipAccuracy",
         .label = "Noclip accuracy",
-        .additionalInfo = "Shows your noclip accuracy when completing a level with noclip.",
+        .additionalInfo = "Shows your noclip accuracy<p>when completing a level with noclip.",
         .page = PAGE_MISC,
 
         .defaultValue = true,

@@ -14,8 +14,11 @@
 #include "utils/folders.h"
 #include "utils/i18n.h"
 #include "utils/network.h"
+#include "level_loading.h"
 #include "utils/json_config.h"
 #include "level_loading.h"
+#include "fonts/bigFont.h"
+#include "text.h"
 #include "menus/search_menu.h"
 #include <stdlib.h>
 #include <string.h>
@@ -80,6 +83,7 @@ void action_open_level_menu(UIElement* e) {
 static void action_prev_page(UIElement *e) {
     if (online_search_page > 0) {
         online_search_page--;
+        online_search_dirty = true;
         new_state = STATE_SAVED_LEVELS;
         set_fade_status(FADE_STATUS_OUT);
     }
@@ -88,6 +92,7 @@ static void action_prev_page(UIElement *e) {
 static void action_next_page(UIElement *e) {
     if (online_result_count >= MAX_ONLINE_RESULTS) {
         online_search_page++;
+        online_search_dirty = true;
         new_state = STATE_SAVED_LEVELS;
         set_fade_status(FADE_STATUS_OUT);
     }
@@ -296,15 +301,25 @@ static void parse_online_search_results(const char *raw) {
     }
     free(levels_buf);
 }
+static bool saved_has_more = false;
 static void load_local_saved_levels(void) {
     online_result_count = 0;
+    saved_has_more = false;
     mkdir(SAVED_LEVELS_DIR, 0777);
     DIR *d = opendir(SAVED_LEVELS_DIR);
     if (!d) return;
+    int skip = online_search_page * MAX_ONLINE_RESULTS;
+    int seen = 0;
     struct dirent *ent;
-    while ((ent = readdir(d)) != NULL && online_result_count < MAX_ONLINE_RESULTS) {
+    while ((ent = readdir(d)) != NULL) {
         const char *ext = strrchr(ent->d_name, '.');
         if (!ext || strcasecmp(ext, ".gmd") != 0) continue;
+        if (seen < skip) { seen++; continue; }
+        if (online_result_count >= MAX_ONLINE_RESULTS) {
+            saved_has_more = true;
+            break;
+        }
+        seen++;
 
         char full[256];
         snprintf(full, sizeof(full), "%s/%s", SAVED_LEVELS_DIR, ent->d_name);
@@ -341,6 +356,8 @@ static void load_local_saved_levels(void) {
         if ((v = extract_gmd_key(buf, "psp_vc", "i")))   { e->verified_coins = atoi(v); free(v); }
         if ((v = extract_gmd_key(buf, "psp_cn", "i")))   { e->coins = atoi(v); free(v); }
         if ((v = extract_gmd_key(buf, "psp_ldm", "i")))  { e->has_ldm = atoi(v); free(v); }
+        if ((v = extract_gmd_key(buf, "psp_obj", "i")))  { e->object_count = atoi(v); free(v); }
+        if (e->object_count == 0 && sz > 60000) e->object_count = 40000;
         if ((v = extract_gmd_key(buf, "psp_ft", "i")))   { e->featured = atoi(v); free(v); }
         if ((v = extract_gmd_key(buf, "psp_ep", "i")))   { e->epic = atoi(v); free(v); }
         if ((v = extract_gmd_key(buf, "psp_gv", "i")))   { e->game_version = atoi(v); free(v); }
@@ -379,21 +396,27 @@ void saved_levels_loop() {
     UIElement *prev_btn = ui_get_element_by_tag(&default_screen, "prev_btn");
     UIElement *next_btn = ui_get_element_by_tag(&default_screen, "next_btn");
     int count = 0;
+    bool net_error = false;
     if (online_search_mode) {
         if (title_lbl) {
             char tbuf[32];
             snprintf(tbuf, sizeof(tbuf), "Online (P.%d)", online_search_page + 1);
             ui_label_set_text(title_lbl, tbuf);
         }
-        char *raw = NULL;
-        int rlen = net_search_levels(&raw, online_search_type, online_search_query,
-                                     online_search_page, online_search_diff, "-", 0, 0,
-                                     online_search_demon_filter);
-        if (rlen > 0 && raw) {
-            parse_online_search_results(raw);
-            free(raw);
-        } else {
-            online_result_count = 0;
+
+        if (online_search_dirty || online_result_count == 0) {
+            char *raw = NULL;
+            int rlen = net_search_levels(&raw, online_search_type, online_search_query,
+                                         online_search_page, online_search_diff, "-", 0, 0,
+                                         online_search_demon_filter);
+            if (rlen > 0 && raw) {
+                parse_online_search_results(raw);
+                free(raw);
+            } else {
+                online_result_count = 0;
+                net_error = true;
+            }
+            online_search_dirty = false;
         }
         count = online_result_count;
         if (prev_btn) prev_btn->enabled = (online_search_page > 0);
@@ -407,13 +430,31 @@ void saved_levels_loop() {
         load_local_saved_levels();
         count = online_result_count;
         if (prev_btn) prev_btn->enabled = (online_search_page > 0);
-        if (next_btn) next_btn->enabled = (online_result_count >= MAX_ONLINE_RESULTS);
+        if (next_btn) next_btn->enabled = saved_has_more;
     }
 #else
     int count = ARRAY_LEN(saved_levels);
 #endif
 
     if (list) {
+#ifdef __PSP__
+        if (online_search_mode && count == 0) {
+            UIElement *card = (UIElement *) ui_create_rectangle(&default_screen.ctx);
+            if (card) {
+                ui_rectangle_set_color((UIRectangle *) card, C2D_Color32(161, 88, 48, 255));
+                ui_element_set_size(card, 0, 120);
+                UILabel *msg = ui_create_label(&default_screen.ctx);
+                if (msg) {
+                    ui_label_set_text(msg, net_error ? tr("No internet connection") : tr("No levels found"));
+                    ui_element_set_position((UIElement *) msg, 0, 0);
+                    ui_element_set_scale((UIElement *) msg, 0.45f);
+                    msg->alignment = 0.5f;
+                    ui_element_add_child(card, (UIElement *) msg);
+                }
+                ui_list_add(list, card);
+            }
+        }
+#endif
         for (int i = 0; i < count; i++) {
             char name[256];
             char creator[256];
@@ -521,7 +562,7 @@ void saved_levels_loop() {
                     format_count(likes, tmp_value, sizeof(tmp_value));
 
                     ui_label_set_text(like_value, tmp_value);
-                    ui_element_set_position((UIElement *) like_value, -list_width + 162, 19);
+                    ui_element_set_position((UIElement *) like_value, -list_width + 175, 19);
                     ui_element_set_scale((UIElement *) like_value, 0.35f);
                     
                     ui_element_add_child(card, (UIElement *) like_value);
@@ -609,7 +650,7 @@ void saved_levels_loop() {
                 UIImage *like_icon = ui_create_image(&default_screen.ctx);
                 if (like_icon) {
                     ui_image_set_image(like_icon, 166, 0);
-                    ui_element_set_position((UIElement *) like_icon, -list_width + 155, 19);
+                    ui_element_set_position((UIElement *) like_icon, -list_width + 168, 19);
                     ui_element_set_scale((UIElement *) like_icon, 0.7f);
 
                     ui_element_add_child(card, (UIElement *) like_icon);

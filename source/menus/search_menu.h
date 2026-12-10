@@ -27,6 +27,7 @@ typedef struct {
 } OnlineLevelEntry;
 
 extern bool online_search_mode;
+extern bool online_search_dirty;
 extern int online_search_type;
 extern char online_search_query[64];
 extern int online_search_page;
