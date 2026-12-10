@@ -5,7 +5,7 @@
 void level_select_loop();
 
 // the PSP's Creator menu Extras button: the selector shows the Meltdown levels
-extern bool level_select_extras;
+extern int level_select_extras;
 
 #ifdef __PSP__
 // GD's own levels, so their save file (ext_<name>_<creator>) is told apart

@@ -166,9 +166,6 @@ static int psp_http_post(const char *host, int port, const char *path,
         sent += n;
     }
 
-    int rcvbuf = 65536;
-    sceNetInetSetsockopt(sock, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
-
     size_t cap = 32768;
     size_t len = 0;
     char *buf = malloc(cap);
@@ -178,7 +175,7 @@ static int psp_http_post(const char *host, int port, const char *path,
     }
 
     for (;;) {
-        if (len + 16384 + 1 > cap) {
+        if (len + 4096 + 1 > cap) {
             size_t new_cap = cap * 2;
             if (new_cap > MAX_HTTP_RESPONSE) {
                 free(buf);
@@ -194,7 +191,7 @@ static int psp_http_post(const char *host, int port, const char *path,
             buf = nb;
             cap = new_cap;
         }
-        int n = sceNetInetRecv(sock, buf + len, 16384, 0);
+        int n = sceNetInetRecv(sock, buf + len, 4096, 0);
         if (n <= 0) break;
         len += (size_t)n;
     }
@@ -314,29 +311,19 @@ int net_download_file_cb(const char *url_in, const char *dest_path, net_progress
         return -1;
     }
 
-    int rcvbuf = 65536;
-    sceNetInetSetsockopt(sock, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
-
     FILE *f = fopen(dest_path, "wb");
     if (!f) {
         sceNetInetClose(sock);
         return -1;
     }
-    setvbuf(f, NULL, _IOFBF, 32768);
 
-    const size_t BUF_SZ = 16384;
-    char *buf = malloc(BUF_SZ);
-    if (!buf) {
-        fclose(f);
-        sceNetInetClose(sock);
-        return -1;
-    }
+    char buf[4096];
     bool header_done = false;
     int total_written = 0;
     int content_len = 0;
     int last_cb = 0;
     for (;;) {
-        int n = sceNetInetRecv(sock, buf, (int)BUF_SZ, 0);
+        int n = sceNetInetRecv(sock, buf, sizeof(buf), 0);
         if (n <= 0) break;
         if (!header_done) {
             for (int i = 0; i + 3 < n; i++) {
@@ -364,7 +351,6 @@ int net_download_file_cb(const char *url_in, const char *dest_path, net_progress
         }
     }
     if (cb && total_written > 0) cb(total_written, content_len > 0 ? content_len : total_written, ud);
-    free(buf);
     fclose(f);
     sceNetInetClose(sock);
     return (total_written > 0) ? total_written : -1;

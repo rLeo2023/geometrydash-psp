@@ -116,9 +116,12 @@ mstick\psp\gdpsp\extra_levels (not in Custom's list), their songs (23, 24,
 25) in saved_songs. Their progress and coins are their own, saved like the
 external levels' (ext_<name>_<creator>)
 */
-#define EXTRAS_LEVELS_NUM 3
+#define MELTDOWN_LEVELS_NUM 3
+#define WORLD_LEVELS_NUM 10
+#define EXTRAS_LEVELS_NUM (MELTDOWN_LEVELS_NUM + WORLD_LEVELS_NUM)
 
 static const MainLevelDefinition extras_levels[EXTRAS_LEVELS_NUM] = {
+    // Meltdown (0..2)
     {
         .level_name = "The Seven Seas",
         .gmd_path = EXTRA_LEVELS_DIR "/The Seven Seas.gmd",
@@ -140,11 +143,84 @@ static const MainLevelDefinition extras_levels[EXTRAS_LEVELS_NUM] = {
         .difficulty = MAIN_DIFF_HARD,
         .stars = 3
     },
+    // Geometry Dash World (3..12)
+    {
+        .level_name = "Payload",
+        .gmd_path = "romfs:/levels/world/Payload.gmd",
+        .song_path = "romfs:/songs/Payload.mp3",
+        .difficulty = MAIN_DIFF_NORMAL,
+        .stars = 2
+    },
+    {
+        .level_name = "Beast Mode",
+        .gmd_path = "romfs:/levels/world/Beast Mode.gmd",
+        .song_path = "romfs:/songs/BeastMode.mp3",
+        .difficulty = MAIN_DIFF_NORMAL,
+        .stars = 2
+    },
+    {
+        .level_name = "Machina",
+        .gmd_path = "romfs:/levels/world/Machina.gmd",
+        .song_path = "romfs:/songs/Machina.mp3",
+        .difficulty = MAIN_DIFF_HARD,
+        .stars = 3
+    },
+    {
+        .level_name = "Years",
+        .gmd_path = "romfs:/levels/world/Years.gmd",
+        .song_path = "romfs:/songs/Years.mp3",
+        .difficulty = MAIN_DIFF_HARD,
+        .stars = 3
+    },
+    {
+        .level_name = "Frontlines",
+        .gmd_path = "romfs:/levels/world/Frontlines.gmd",
+        .song_path = "romfs:/songs/ElectroFrontlines.mp3",
+        .difficulty = MAIN_DIFF_HARD,
+        .stars = 3
+    },
+    {
+        .level_name = "Space Pirates",
+        .gmd_path = "romfs:/levels/world/Space Pirates.gmd",
+        .song_path = "romfs:/songs/SpacePirates.mp3",
+        .difficulty = MAIN_DIFF_HARD,
+        .stars = 3
+    },
+    {
+        .level_name = "Striker",
+        .gmd_path = "romfs:/levels/world/Striker.gmd",
+        .song_path = "romfs:/songs/Striker.mp3",
+        .difficulty = MAIN_DIFF_HARD,
+        .stars = 3
+    },
+    {
+        .level_name = "Embers",
+        .gmd_path = "romfs:/levels/world/Embers.gmd",
+        .song_path = "romfs:/songs/Embers.mp3",
+        .difficulty = MAIN_DIFF_HARD,
+        .stars = 3
+    },
+    {
+        .level_name = "Round 1",
+        .gmd_path = "romfs:/levels/world/Round 1.gmd",
+        .song_path = "romfs:/songs/Round1.mp3",
+        .difficulty = MAIN_DIFF_HARD,
+        .stars = 3
+    },
+    {
+        .level_name = "Monster Dance Off",
+        .gmd_path = "romfs:/levels/world/Monster Dance Off.gmd",
+        .song_path = "romfs:/songs/MonsterDanceOff.mp3",
+        .difficulty = MAIN_DIFF_HARD,
+        .stars = 3
+    },
 };
 
 // the external levels' save files are named after these (its k5)
 static const char *extras_creators[EXTRAS_LEVELS_NUM] = {
-    "RobTop", "RobTop", "RobTop"
+    "RobTop", "RobTop", "RobTop",
+    "RobTop", "RobTop", "RobTop", "RobTop", "RobTop",
+    "RobTop", "RobTop", "RobTop", "RobTop", "RobTop"
 };
 
 // each one's save, read when the selector opens
@@ -173,15 +249,21 @@ static bool card2_shown;
 
 // set by the Creator menu's Extras button, and cleared by the main menu and
 // the external levels' list
-bool level_select_extras = false;
+int level_select_extras = 0;
 
 #ifdef __PSP__
-static bool extras_mode = false;
+static int extras_mode = 0;
+
+static int extras_offset(void) {
+    return (extras_mode == 2) ? MELTDOWN_LEVELS_NUM : 0;
+}
 #endif
 
 static int level_pages() {
 #ifdef __PSP__
-    return extras_mode ? EXTRAS_LEVELS_NUM : MAIN_PAGES;
+    if (extras_mode == 1) return MELTDOWN_LEVELS_NUM;
+    if (extras_mode == 2) return WORLD_LEVELS_NUM;
+    return MAIN_PAGES;
 #else
     return MAIN_PAGES;
 #endif
@@ -189,7 +271,7 @@ static int level_pages() {
 
 static const MainLevelDefinition *level_def(int level) {
 #ifdef __PSP__
-    return extras_mode ? &extras_levels[level] : &main_levels[level];
+    return extras_mode ? &extras_levels[extras_offset() + level] : &main_levels[level];
 #else
     return &main_levels[level];
 #endif
@@ -197,7 +279,7 @@ static const MainLevelDefinition *level_def(int level) {
 
 static LevelData *level_stats(int level) {
 #ifdef __PSP__
-    return extras_mode ? &extras_level_data[level] : &main_level_data[level];
+    return extras_mode ? &extras_level_data[extras_offset() + level] : &main_level_data[level];
 #else
     return &main_level_data[level];
 #endif
@@ -425,21 +507,24 @@ void action_open_level(UIElement* e) {
     play_sfx(&play_sound, 1);
 #ifdef __PSP__
     if (extras_mode) {
+        int idx = extras_offset() + curr_level_id;
         // an external level after all: its file, and the save file the
         // external list's popup gives it (ext_<name>_<creator>)
         state.custom_level = true;
         state.extras_level = true;
         snprintf(state.custom_level_path, sizeof(state.custom_level_path), "%s",
-                 extras_levels[curr_level_id].gmd_path);
+                 extras_levels[idx].gmd_path);
+        snprintf(state.extras_song_path, sizeof(state.extras_song_path), "%s",
+                 extras_levels[idx].song_path);
 
         char file[516];
         snprintf(file, sizeof(file), "ext_%s_%s",
-                 extras_levels[curr_level_id].level_name,
-                 extras_creators[curr_level_id]);
+                 extras_levels[idx].level_name,
+                 extras_creators[idx]);
         load_level_progress(file);
 
         // its official stars: the level complete's and the profile's
-        level_data.stars = extras_levels[curr_level_id].stars;
+        level_data.stars = extras_levels[idx].stars;
     }
 #endif
     set_fade_status(FADE_STATUS_OUT);

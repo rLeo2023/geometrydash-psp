@@ -30,7 +30,15 @@ static void action_exit(UIElement *e) {
 
 // Meltdown: the level selector's extras page (its own three levels)
 static void action_open_meltdown(UIElement *e) {
-    level_select_extras = true;
+    level_select_extras = 1;
+    curr_level_id = 0;
+    new_state = STATE_LEVEL_SELECT;
+    set_fade_status(FADE_STATUS_OUT);
+}
+
+// GD World: the level selector's world page (its 10 levels)
+static void action_open_world(UIElement *e) {
+    level_select_extras = 2;
     curr_level_id = 0;
     new_state = STATE_LEVEL_SELECT;
     set_fade_status(FADE_STATUS_OUT);
@@ -56,6 +64,7 @@ static void action_open_external(UIElement *e) {
 static UIAction actions[] = {
     {"exit", action_exit},
     {"meltdown", action_open_meltdown},
+    {"world", action_open_world},
     {"mappacks", action_open_mappacks},
     {"external", action_open_external},
 };

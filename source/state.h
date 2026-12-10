@@ -173,6 +173,7 @@ typedef struct {
     bool hitbox_enabled_when_dead;
 
     bool custom_level;
+    char extras_song_path[128];
     char custom_level_path[256];
 
     // played from the level selector's Extras (the Meltdown levels): GD's own,

@@ -572,6 +572,12 @@ static char *official_song_path(int id) {
 #endif
 
 void play_level_song(float seek) {
+#ifdef __PSP__
+    if (state.extras_level && state.extras_song_path[0]) {
+        song_loaded = play_mp3(state.extras_song_path, false, seek);
+        return;
+    }
+#endif
     if (level_info.custom_song_id > 0) {
         size_t sz = 0;
         void *buf = load_user_song(level_info.custom_song_id, &sz);
