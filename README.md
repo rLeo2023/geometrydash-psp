@@ -17,9 +17,9 @@
   <img src="docs/images/gameplay_1.png" alt="Gameplay" width="400">
   <img src="docs/images/gameplay_2.png" alt="Gameplay" width="400">
   <img src="docs/images/gameplay_3.png" alt="Gameplay" width="400">
-  <img src="docs/images/level_select.png" alt="Level select" width="400">
+  <img src="docs/images/level_select.png?v=2" alt="Level select" width="400">
   <img src="docs/images/practice.png" alt="Practice mode" width="400">
-  <img src="docs/images/icon_kit.png" alt="Icon kit" width="400">
+  <img src="docs/images/icon_kit.png?v=2" alt="Icon kit" width="400">
 </p>
 
 > Geometry Dash and all of its assets belong to **RobTop Games**. This is a non-commercial fan project, not affiliated with or endorsed by RobTop Games. If you enjoy it, please support the original game.
@@ -63,7 +63,7 @@ The `mstick` folder next to the EBOOT keeps your progress, settings, saved onlin
 - **Online levels**: go to **Creator** (the tools button) > **Search**. Press the **Server** button below the filters to connect your PSP to Wi-Fi. Downloaded levels are stored in `mstick\psp\gdpsp\saved_levels\`.
 - **Manual custom levels**:
   1. Start the game once, so its folders get created.
-  2. Get the level as a `.gmd` file, for example with the [GDShare](https://geode-sdk.org/mods/hjfod.gdshare) mod or from [GDHistory](https://history.geometrydash.eu/).
+  2. Get the level as a `.gmd` or `.gdlvl` file, for example with the [GDShare](https://geode-sdk.org/mods/hjfod.gdshare) mod or from [GDHistory](https://history.geometrydash.eu/).
   3. Copy it to `PSP\GAME\GeometryDashPSP\mstick\psp\gdpsp\external_levels\`.
   4. If it uses a custom song, copy the `.mp3` to `...\mstick\psp\gdpsp\saved_songs\`, named after its Newgrounds ID (for example `467339.mp3`).
   5. In the game: **Creator** (the tools button) > **Extras** button > **Custom**.
@@ -142,7 +142,7 @@ La carpeta `mstick` al lado del EBOOT guarda el progreso, las opciones, los nive
 - **Niveles online**: andá a **Creator** (el botón de herramientas) > **Search**. Apretá el botón **Server** abajo de los filtros para conectar tu PSP al Wi-Fi. Los niveles descargados se guardan en `mstick\psp\gdpsp\saved_levels\`.
 - **Niveles custom manuales**:
   1. Abrí el juego una vez para que se creen sus carpetas.
-  2. Conseguí el nivel como archivo `.gmd`, por ejemplo con el mod [GDShare](https://geode-sdk.org/mods/hjfod.gdshare) o desde [GDHistory](https://history.geometrydash.eu/).
+  2. Conseguí el nivel como archivo `.gmd` o `.gdlvl`, por ejemplo con el mod [GDShare](https://geode-sdk.org/mods/hjfod.gdshare) o desde [GDHistory](https://history.geometrydash.eu/).
   3. Copialo a `PSP\GAME\GeometryDashPSP\mstick\psp\gdpsp\external_levels\`.
   4. Si usa una canción custom, copiá el `.mp3` a `...\mstick\psp\gdpsp\saved_songs\`, con el ID de Newgrounds como nombre (por ejemplo `467339.mp3`).
   5. En el juego: **Creator** (el botón de herramientas) > botón **Extras** > **Custom**.
