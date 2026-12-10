@@ -302,8 +302,8 @@ static void handle_input() {
     pressing = false;
     switch (title_screen_player.gamemode) {
         case GAMEMODE_PLAYER:
-            // Press A 1/16 of time
-            if (!(rand() & 0b1111)) pressing = true;
+            // Press A 1/16 of time (skip spider: no ceiling on title screen)
+            if (!title_screen_player.spider && !(rand() & 0b1111)) pressing = true;
             break;
         case GAMEMODE_BIRD:
             // Press A 1/16 of time

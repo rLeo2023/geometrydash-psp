@@ -132,7 +132,8 @@ void unpause_game() {
     if (pi_enabled) {
         sync_precise_input(true);
     }
-    if (state.death_timer <= 0 && (song_loaded || state.practice_mode)) {
+    if (state.death_timer <= 0 && (song_loaded || state.practice_mode)
+        && (state.player.x > 0.f || !state.practice_mode)) {
         unpause_playback_mp3();
     }
     if (!state.custom_level){
@@ -240,6 +241,7 @@ void gameplay_screen_init() {
     bg_gradient = (UIImage *) ui_get_element_by_tag(&default_screen, "gradient");
 
     ui_load_screen(&default_screen_top, actions, sizeof(actions) / sizeof(actions[0]), "romfs:/menus/gameplay_top.txt");;
+    state.level_progress = 0;
     progress_bar = (UIProgressBar *) ui_get_element_by_tag(&default_screen_top, "progressalert");
     percent = (UILabel *) ui_get_element_by_tag(&default_screen_top, "percent");
     level_name = (UILabel *) ui_get_element_by_tag(&default_screen_top, "level_title");

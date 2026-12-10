@@ -102,6 +102,30 @@ static void action_play(UIElement *e) {
     playing_menu_loop = false;
     play_sfx(&play_sound, 1);
 
+    mkdir(SAVED_LEVELS_DIR, 0777);
+    char out_path[256];
+    snprintf(out_path, sizeof(out_path), "%s/%d.gmd", SAVED_LEVELS_DIR, selected_online_level.id);
+
+    FILE *cached = fopen(out_path, "rb");
+    if (cached) {
+        fclose(cached);
+        char save_name[64];
+        snprintf(save_name, sizeof(save_name), "%d.gmd", selected_online_level.id);
+        load_level_progress(save_name);
+        level_data.ldm_set = settingsState.lowDetailMode ? 1 : -1;
+        strncpy(state.custom_level_path, out_path, sizeof(state.custom_level_path) - 1);
+        state.custom_level_path[sizeof(state.custom_level_path) - 1] = '\0';
+        level_data.stars = selected_online_level.stars;
+        state.custom_level = true;
+        state.extras_level = false;
+        state.mappack_level = false;
+        state.online_level = true;
+        state.verified_coins = (selected_online_level.verified_coins != 0);
+        new_state = STATE_GAME;
+        set_fade_status(FADE_STATUS_OUT);
+        return;
+    }
+
     char *raw = NULL;
     int rlen = get_level_from_id(&raw, selected_online_level.id);
     if (rlen <= 0 || !raw || strcmp(raw, "-1") == 0) {
@@ -117,9 +141,6 @@ static void action_play(UIElement *e) {
         return;
     }
 
-    mkdir(SAVED_LEVELS_DIR, 0777);
-    char out_path[256];
-    snprintf(out_path, sizeof(out_path), "%s/%d.gmd", SAVED_LEVELS_DIR, selected_online_level.id);
     FILE *f = fopen(out_path, "wb");
     if (f) {
         fprintf(f,
