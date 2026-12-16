@@ -25,8 +25,8 @@ char *splash_texts[] = {
     "@ParticleGPT",
     "Also try Geometry Dash Advance!",
     "I want the fart gamemode",
-    "2.0 when",
-    "Look ma! no move triggers!",
+    "2.2 never...",
+    "Look ma! we have move triggers!",
     "99% accuracy!",
     "Six Seven!",
     "AAAAAAAAAAAAAAAAAAA",
@@ -39,7 +39,7 @@ char *splash_texts[] = {
 #endif
     "You wouldnt steal a geometry dash",
     "Free and Open Source!",
-    "2.0 Coming never!",
+    "2.2 Coming never!",
 #ifdef __PSP__
     "GD3DS walked so GDPSP could run!",
 #else
@@ -67,8 +67,8 @@ char *splash_texts[] = {
     "You cant beat TOE 2? Git gud",
     "When the verification video is lost media",
     "Music by... too many to list here",
-    "Update 1.9 is revolution!",
-    "1.9 compatible!",
+    "Update 2.1 is revolution!",
+    "2.1 compatible!",
     "/\\/\\/\\",
     "The dart walked so the wave could run",
     "Get ready for a lot of fun and excitement!",

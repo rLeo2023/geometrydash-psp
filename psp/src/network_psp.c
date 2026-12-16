@@ -161,6 +161,8 @@ int net_open_wifi_dialog(void) {
         sceNetApctlGetInfo(PSP_NET_APCTL_INFO_PRIMDNS, &dns_info);
         psp_log("net: wifi dialog connected (GOT_IP) ip=%s gw=%s dns=%s\n",
                 ip_info.ip, gw_info.gateway, dns_info.primaryDns);
+        // Let the PSP 6.61 inet/ARP stack settle right after Netconf closes
+        sceKernelDelayThread(300 * 1000);
         return 0;
     }
     net_connected = false;
@@ -304,10 +306,8 @@ static int psp_resolve_host(const char *host, struct in_addr *out_addr) {
     }
 
     union SceNetApctlInfo info;
-    bool has_prim = (sceNetApctlGetInfo(PSP_NET_APCTL_INFO_PRIMDNS, &info) == 0 && info.primaryDns[0]);
-
-    for (int attempt = 0; attempt < 2; attempt++) {
-        if (has_prim && psp_dns_query_udp(host, info.primaryDns, out_addr) == 0) {
+    if (sceNetApctlGetInfo(PSP_NET_APCTL_INFO_PRIMDNS, &info) == 0 && info.primaryDns[0]) {
+        if (psp_dns_query_udp(host, info.primaryDns, out_addr) == 0) {
             if (dns_cache_count < 8) {
                 strncpy(dns_cache[dns_cache_count].host, host, sizeof(dns_cache[0].host) - 1);
                 dns_cache[dns_cache_count].host[sizeof(dns_cache[0].host) - 1] = '\0';
@@ -316,18 +316,17 @@ static int psp_resolve_host(const char *host, struct in_addr *out_addr) {
             }
             return 0;
         }
+    }
 
-        if (psp_dns_query_udp(host, "8.8.8.8", out_addr) == 0 ||
-            psp_dns_query_udp(host, "1.1.1.1", out_addr) == 0) {
-            if (dns_cache_count < 8) {
-                strncpy(dns_cache[dns_cache_count].host, host, sizeof(dns_cache[0].host) - 1);
-                dns_cache[dns_cache_count].host[sizeof(dns_cache[0].host) - 1] = '\0';
-                dns_cache[dns_cache_count].addr = *out_addr;
-                dns_cache_count++;
-            }
-            return 0;
+    if (psp_dns_query_udp(host, "8.8.8.8", out_addr) == 0 ||
+        psp_dns_query_udp(host, "1.1.1.1", out_addr) == 0) {
+        if (dns_cache_count < 8) {
+            strncpy(dns_cache[dns_cache_count].host, host, sizeof(dns_cache[0].host) - 1);
+            dns_cache[dns_cache_count].host[sizeof(dns_cache[0].host) - 1] = '\0';
+            dns_cache[dns_cache_count].addr = *out_addr;
+            dns_cache_count++;
         }
-        if (attempt == 0) sceKernelDelayThread(200 * 1000);
+        return 0;
     }
     return -1;
 }
