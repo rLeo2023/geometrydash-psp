@@ -33,7 +33,14 @@ static bool net_inited = false;
 static bool net_connected = false;
 
 int soc_init(void) {
-    if (net_connected) return 0;
+    if (net_inited) {
+        int st = 0;
+        if (sceNetApctlGetState(&st) == 0 && st == PSP_NET_APCTL_STATE_GOT_IP) {
+            net_connected = true;
+            return 0;
+        }
+        net_connected = false;
+    }
 
     if (!net_inited) {
         sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
@@ -80,6 +87,8 @@ int soc_init(void) {
         if (sceNetApctlGetState(&state) < 0) break;
         if (state == PSP_NET_APCTL_STATE_GOT_IP) {
             net_connected = true;
+            // Brief settle delay so gateway ARP/DNS is ready for the first request
+            sceKernelDelayThread(250 * 1000);
             psp_log("net: connected (GOT_IP)\n");
             return 0;
         }
@@ -295,8 +304,10 @@ static int psp_resolve_host(const char *host, struct in_addr *out_addr) {
     }
 
     union SceNetApctlInfo info;
-    if (sceNetApctlGetInfo(PSP_NET_APCTL_INFO_PRIMDNS, &info) == 0 && info.primaryDns[0]) {
-        if (psp_dns_query_udp(host, info.primaryDns, out_addr) == 0) {
+    bool has_prim = (sceNetApctlGetInfo(PSP_NET_APCTL_INFO_PRIMDNS, &info) == 0 && info.primaryDns[0]);
+
+    for (int attempt = 0; attempt < 2; attempt++) {
+        if (has_prim && psp_dns_query_udp(host, info.primaryDns, out_addr) == 0) {
             if (dns_cache_count < 8) {
                 strncpy(dns_cache[dns_cache_count].host, host, sizeof(dns_cache[0].host) - 1);
                 dns_cache[dns_cache_count].host[sizeof(dns_cache[0].host) - 1] = '\0';
@@ -305,17 +316,18 @@ static int psp_resolve_host(const char *host, struct in_addr *out_addr) {
             }
             return 0;
         }
-    }
 
-    if (psp_dns_query_udp(host, "8.8.8.8", out_addr) == 0 ||
-        psp_dns_query_udp(host, "1.1.1.1", out_addr) == 0) {
-        if (dns_cache_count < 8) {
-            strncpy(dns_cache[dns_cache_count].host, host, sizeof(dns_cache[0].host) - 1);
-            dns_cache[dns_cache_count].host[sizeof(dns_cache[0].host) - 1] = '\0';
-            dns_cache[dns_cache_count].addr = *out_addr;
-            dns_cache_count++;
+        if (psp_dns_query_udp(host, "8.8.8.8", out_addr) == 0 ||
+            psp_dns_query_udp(host, "1.1.1.1", out_addr) == 0) {
+            if (dns_cache_count < 8) {
+                strncpy(dns_cache[dns_cache_count].host, host, sizeof(dns_cache[0].host) - 1);
+                dns_cache[dns_cache_count].host[sizeof(dns_cache[0].host) - 1] = '\0';
+                dns_cache[dns_cache_count].addr = *out_addr;
+                dns_cache_count++;
+            }
+            return 0;
         }
-        return 0;
+        if (attempt == 0) sceKernelDelayThread(200 * 1000);
     }
     return -1;
 }
