@@ -924,6 +924,36 @@ float get_object_pulse(float amplitude, int id, int layer) {
 }
 
 int get_obj_opacity(int obj, float x);
+#ifdef __PSP__
+static u8 chan_blending_lut[COL_CHANNEL_NUM];
+static u8 particle_emit_lut[GAME_OBJECT_COUNT];
+static bool particle_emit_lut_ready = false;
+
+static void init_particle_emit_lut(void) {
+    static const int ids[] = {
+        YELLOW_PAD, BLUE_PAD, PINK_PAD, RED_PAD,
+        YELLOW_ORB, BLUE_ORB, PINK_ORB, GREEN_ORB,
+        RED_ORB, BLACK_ORB, DASH_ORB, GRAVITY_DASH_ORB,
+        TOGGLE_ORB, SECRET_COIN,
+        CUBE_PORTAL, SHIP_PORTAL, BALL_PORTAL, UFO_PORTAL,
+        WAVE_PORTAL, ROBOT_PORTAL,
+        BLUE_GRAVITY_PORTAL, YELLOW_GRAVITY_PORTAL,
+        ORANGE_MIRROR_PORTAL, BLUE_MIRROR_PORTAL,
+        BIG_PORTAL, MINI_PORTAL,
+        SLOW_SPEED_PORTAL, NORMAL_SPEED_PORTAL,
+        FAST_SPEED_PORTAL, FASTER_SPEED_PORTAL, FASTEST_SPEED_PORTAL,
+        DUAL_PORTAL, DIVORCE_PORTAL,
+        BLUE_TP_PORTAL, ORANGE_TP_PORTAL
+    };
+    memset(particle_emit_lut, 0, sizeof(particle_emit_lut));
+    for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
+        if (ids[i] >= 0 && ids[i] < GAME_OBJECT_COUNT)
+            particle_emit_lut[ids[i]] = 1;
+    }
+    particle_emit_lut_ready = true;
+}
+#endif
+
 static uint32_t compute_sort_key(SpriteObject *s);
 
 /*
@@ -1143,7 +1173,7 @@ have_tint: ;
 #ifdef __PSP__
     if (real_opacity <= 0) return false;
     if ((col.color.r | col.color.g | col.color.b) == 0 && col.blending) return false;
-    C2D_PlainImageTint(&vo->tint, C2D_Color32(col.color.r, col.color.g, col.color.b, real_opacity), 1.f);
+    vo->color = C2D_Color32(col.color.r, col.color.g, col.color.b, real_opacity);
     vo->skey = compute_sort_key(vo);
     vo->blend = col.blending;
 #else
@@ -1484,21 +1514,31 @@ static uint32_t compute_sort_key(SpriteObject *s)
 
     // Blending makes zlayer one lower (matches gd3ds-2.1 / GD behavior)
     bool blending;
+    const bool z_even = ((zlayer & 1) == 0);
 #ifdef __PSP__
     if (OBJ_HAS_MAIN(id) && OBJ_HAS_DETAIL(id)) {
+        int ch_m = objects.col_channel[obj];
+        int ch_d = objects.detail_col_channel[obj];
+        bool blending_main = (ch_m > 0 && ((chan_blending_lut[get_col_channel_index(ch_m)] != 0) ^ z_even));
+        bool blending_detail = (ch_d > 0 && ((chan_blending_lut[get_col_channel_index(ch_d)] != 0) ^ z_even));
+        blending = blending_main && blending_detail;
+    } else {
+        int col_channel = s->col_channel;
+        blending = col_channel > 0 && ((chan_blending_lut[get_col_channel_index(col_channel)] != 0) ^ z_even);
+    }
 #else
     if (obj_has_main(game_obj) && obj_has_detail(game_obj)) {
-#endif
         bool blending_main = (objects.col_channel[obj] > 0 &&
-            (channels[get_col_channel_index(objects.col_channel[obj])].blending ^ ((zlayer & 1) == 0)));
+            (channels[get_col_channel_index(objects.col_channel[obj])].blending ^ z_even));
         bool blending_detail = (objects.detail_col_channel[obj] > 0 &&
-            (channels[get_col_channel_index(objects.detail_col_channel[obj])].blending ^ ((zlayer & 1) == 0)));
+            (channels[get_col_channel_index(objects.detail_col_channel[obj])].blending ^ z_even));
         blending = blending_main && blending_detail;
     } else {
         int col_channel = s->col_channel;
         blending = col_channel > 0 &&
-            (channels[get_col_channel_index(col_channel)].blending ^ ((zlayer & 1) == 0));
+            (channels[get_col_channel_index(col_channel)].blending ^ z_even);
     }
+#endif
 
     // If layer is a glow layer or it has blending, decrement it
     if (s->layer == 1 || blending) {
@@ -2119,6 +2159,11 @@ float object_drawing_time = 0;
 
 
 void create_objects() {
+#ifdef __PSP__
+    if (!particle_emit_lut_ready) init_particle_emit_lut();
+    for (int c = 0; c < COL_CHANNEL_NUM; c++)
+        chan_blending_lut[c] = channels[c].blending ? 1 : 0;
+#endif
     sprite_count = 0;
 
     // Player sprite
@@ -2262,23 +2307,13 @@ void create_objects() {
                     fade_val
                 );
 
-                // Only call spawn_object_particles for IDs that actually emit particles
-                // (avoids ~900+ cross-TU calls/frame for blocks, spikes, and deco).
-                if (id == YELLOW_PAD || id == BLUE_PAD || id == PINK_PAD || id == RED_PAD ||
-                    id == YELLOW_ORB || id == BLUE_ORB || id == PINK_ORB || id == GREEN_ORB ||
-                    id == RED_ORB || id == BLACK_ORB || id == DASH_ORB || id == GRAVITY_DASH_ORB ||
-                    id == TOGGLE_ORB || id == SECRET_COIN ||
-                    id == CUBE_PORTAL || id == SHIP_PORTAL || id == BALL_PORTAL || id == UFO_PORTAL ||
-                    id == WAVE_PORTAL || id == ROBOT_PORTAL ||
-                    id == BLUE_GRAVITY_PORTAL || id == YELLOW_GRAVITY_PORTAL ||
-                    id == ORANGE_MIRROR_PORTAL || id == BLUE_MIRROR_PORTAL ||
-                    id == BIG_PORTAL || id == MINI_PORTAL ||
-                    id == SLOW_SPEED_PORTAL || id == NORMAL_SPEED_PORTAL ||
-                    id == FAST_SPEED_PORTAL || id == FASTER_SPEED_PORTAL || id == FASTEST_SPEED_PORTAL ||
-                    id == DUAL_PORTAL || id == DIVORCE_PORTAL ||
-                    id == BLUE_TP_PORTAL || id == ORANGE_TP_PORTAL) {
+#ifdef __PSP__
+                if (particle_emit_lut[id]) {
                     spawn_object_particles(obj);
                 }
+#else
+                spawn_object_particles(obj);
+#endif
             }
         }
     }
@@ -2519,9 +2554,17 @@ void draw_objects() {
                 // the key bobs (new sprite: the cached one stays put)
                 C2D_Sprite spr = obj->spr;
                 C2D_SpriteMove(&spr, 0.0f, key_float_offset(obj->obj));
+#ifdef __PSP__
+                PSP_DrawSpritePlain(&spr, obj->color);
+#else
                 C2D_DrawSpriteTinted(&spr, &obj->tint);
+#endif
             } else {
+#ifdef __PSP__
+                PSP_DrawSpritePlain(&obj->spr, obj->color);
+#else
                 C2D_DrawSpriteTinted(&obj->spr, &obj->tint);
+#endif
             }
         } else {
 #ifdef __PSP__

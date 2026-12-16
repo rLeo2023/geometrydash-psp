@@ -95,6 +95,7 @@ void PSP_OverlayBegin( struct C3D_RenderTarget_tag *top, struct C3D_RenderTarget
 
 // ctru_psp.c: drawn last every frame (the touch cursor)
 void PSP_DrawOverlay( void );
+bool PSP_DrawSpritePlain( const void *spr_ptr, u32 col );
 
 // sine and cosine together on the VFPU, one instruction (sinf and cosf are
 // long software routines on the PSP's FPU). About 6 digits: for drawing, not

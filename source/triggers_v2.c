@@ -286,6 +286,9 @@ typedef struct {
     Pulse pulses[MAX_PULSES];
     Rotate rotates[MAX_ROTATES];
     int npulses;        // active pulses are kept contiguous in activation order
+    int moves_hi;       // high-water mark for active moves[0..moves_hi-1]
+    int follows_hi;     // high-water mark for active follows[0..follows_hi-1]
+    int follow_pys_hi;  // high-water mark for active follow_pys[0..follow_pys_hi-1]
     float player_x, player_y; // last frame's, for the moves that follow it
     Follow follows[MAX_FOLLOWS];
     FollowPy follow_pys[MAX_FOLLOWS];
@@ -395,6 +398,7 @@ static void follow_start(const Trig *t, int obj, bool player_y) {
             .seconds = objects.trig_duration[obj],
             .t_run = 0.f,
         };
+        if (slot + 1 > st.follow_pys_hi) st.follow_pys_hi = slot + 1;
     } else {
         // gd3ds: no duration, or following itself, does nothing
         if (objects.trig_duration[obj] <= 0.f) return;
@@ -414,6 +418,7 @@ static void follow_start(const Trig *t, int obj, bool player_y) {
             .t_run = 0.f,
             .last_x = fx, .last_y = fy,
         };
+        if (slot + 1 > st.follows_hi) st.follows_hi = slot + 1;
     }
 }
 
@@ -421,7 +426,7 @@ static void run_follows(float dt) {
     // gd3ds steps the follow triggers inside its step triggers, which a dead
     // player never reaches
     if (state.dead) return;
-    for (int i = 0; i < MAX_FOLLOWS; i++) {
+    for (int i = 0; i < st.follow_pys_hi; i++) {
         FollowPy *b = &st.follow_pys[i];
         if (!b->active) continue;
         int g = b->target;
@@ -453,7 +458,8 @@ static void run_follows(float dt) {
         b->t_run += dt;
         if (b->seconds > 0.f && b->t_run >= b->seconds) b->active = false;
     }
-    for (int i = 0; i < MAX_FOLLOWS; i++) {
+    while (st.follow_pys_hi > 0 && !st.follow_pys[st.follow_pys_hi - 1].active) st.follow_pys_hi--;
+    for (int i = 0; i < st.follows_hi; i++) {
         Follow *b = &st.follows[i];
         if (!b->active) continue;
         int ref = b->ref_obj;
@@ -468,6 +474,7 @@ static void run_follows(float dt) {
         b->t_run += dt;
         if (b->seconds > 0.f && b->t_run >= b->seconds) b->active = false;
     }
+    while (st.follows_hi > 0 && !st.follows[st.follows_hi - 1].active) st.follows_hi--;
 }
 
 float *trig2_obj_scale;
@@ -1198,6 +1205,7 @@ bool trig2_run(int obj) {
                                       .group = t->target, .dx = mdx, .dy = mdy,
                                       .dur = objects.trig_duration[obj], .rate = t->rate,
                                       .source_obj = obj, .from_checkpoint = false };
+                if (i + 1 > st.moves_hi) st.moves_hi = i + 1;
             }
             return true;
 
@@ -1427,7 +1435,7 @@ void trig2_update(float dt) {
 
     if (!gm_data) return;
 
-    for (int i = 0; i < MAX_MOVES; i++) {
+    for (int i = 0; i < st.moves_hi; i++) {
         Move *m = &st.moves[i];
         if (!m->active) continue;
         m->t += dt;
@@ -1445,6 +1453,7 @@ void trig2_update(float dt) {
         move_group(m->group, ddx, ddy);
         if (p >= 1) m->active = false;
     }
+    while (st.moves_hi > 0 && !st.moves[st.moves_hi - 1].active) st.moves_hi--;
 
     py_sample(dt);
     run_follows(dt);
@@ -1764,6 +1773,9 @@ typedef struct {
     int item_n;
     bool player_hidden;
     int npulses;
+    int moves_hi;
+    int follows_hi;
+    int follow_pys_hi;
     int ngroups;
     int nrot;
     RotEntry *rot;       // sparse rotated objects only (saves ~1.3 MB/checkpoint)
@@ -1775,12 +1787,15 @@ void *trig2_save(void) {
     int n = st.max_group + 1;
     Snapshot *s = malloc(sizeof(Snapshot) + sizeof(Group) * n);
     if (!s) return NULL;
-    memcpy(s->moves, st.moves, sizeof(st.moves));
+    s->moves_hi = st.moves_hi;
+    s->follows_hi = st.follows_hi;
+    s->follow_pys_hi = st.follow_pys_hi;
+    if (st.moves_hi > 0) memcpy(s->moves, st.moves, sizeof(Move) * st.moves_hi);
     memcpy(s->spawns, st.spawns, sizeof(st.spawns));
-    memcpy(s->pulses, st.pulses, sizeof(st.pulses));
+    if (st.npulses > 0) memcpy(s->pulses, st.pulses, sizeof(Pulse) * st.npulses);
     memcpy(s->rotates, st.rotates, sizeof(st.rotates));
-    memcpy(s->follows, st.follows, sizeof(st.follows));
-    memcpy(s->follow_pys, st.follow_pys, sizeof(st.follow_pys));
+    if (st.follows_hi > 0) memcpy(s->follows, st.follows, sizeof(Follow) * st.follows_hi);
+    if (st.follow_pys_hi > 0) memcpy(s->follow_pys, st.follow_pys, sizeof(FollowPy) * st.follow_pys_hi);
     memcpy(s->touches, st.touches, sizeof(st.touches));
     memcpy(s->on_deaths, st.on_deaths, sizeof(st.on_deaths));
     memcpy(s->colls, st.colls, sizeof(st.colls));
@@ -1826,12 +1841,15 @@ void trig2_restore(const void *snapshot) {
     }
     const Snapshot *s = snapshot;
     trig2_reset();
-    memcpy(st.moves, s->moves, sizeof(st.moves));
+    st.moves_hi = s->moves_hi;
+    st.follows_hi = s->follows_hi;
+    st.follow_pys_hi = s->follow_pys_hi;
+    if (st.moves_hi > 0) memcpy(st.moves, s->moves, sizeof(Move) * st.moves_hi);
     memcpy(st.spawns, s->spawns, sizeof(st.spawns));
-    memcpy(st.pulses, s->pulses, sizeof(st.pulses));
+    if (s->npulses > 0) memcpy(st.pulses, s->pulses, sizeof(Pulse) * s->npulses);
     memcpy(st.rotates, s->rotates, sizeof(st.rotates));
-    memcpy(st.follows, s->follows, sizeof(st.follows));
-    memcpy(st.follow_pys, s->follow_pys, sizeof(st.follow_pys));
+    if (st.follows_hi > 0) memcpy(st.follows, s->follows, sizeof(Follow) * st.follows_hi);
+    if (st.follow_pys_hi > 0) memcpy(st.follow_pys, s->follow_pys, sizeof(FollowPy) * st.follow_pys_hi);
     memcpy(st.touches, s->touches, sizeof(st.touches));
     memcpy(st.on_deaths, s->on_deaths, sizeof(st.on_deaths));
     memcpy(st.colls, s->colls, sizeof(st.colls));
@@ -1843,7 +1861,7 @@ void trig2_restore(const void *snapshot) {
     // trigger starts no second one for it (uploadToRotateBuffer / Move guard)
     for (int i = 0; i < MAX_ROTATES; i++)
         st.rotates[i].from_checkpoint = st.rotates[i].active;
-    for (int i = 0; i < MAX_MOVES; i++)
+    for (int i = 0; i < st.moves_hi; i++)
         st.moves[i].from_checkpoint = st.moves[i].active;
     if (has_rotations && s->rot && rot_dx && rot_dy && rot_ang) {
         for (int k = 0; k < s->nrot; k++) {

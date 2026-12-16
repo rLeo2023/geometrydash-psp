@@ -164,6 +164,9 @@ void psp_me_wait(PspMeJob *job) {
         volatile PspMeJob *ujob = (volatile PspMeJob *)UNCACHED_PTR(job);
         u64 t0 = sceKernelGetSystemTimeWide();
         while (!ujob->done) {
+            // Brief CPU-only backoff so we don't hammer the shared SDRAM bus
+            // with uncached reads while the ME is working.
+            for (volatile int d = 0; d < 64; d++) {}
             if (sceKernelGetSystemTimeWide() - t0 > 50000ULL) {
                 me_ready = false;
                 psp_log("me: watchdog timeout (>50ms) - disabling ME\n");

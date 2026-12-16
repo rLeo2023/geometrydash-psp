@@ -1383,6 +1383,102 @@ bool C2D_DrawImage( C2D_Image img, const C2D_DrawParams *params, const C2D_Image
 	return true;
 }
 
+bool PSP_DrawSpritePlain( const void *spr_ptr, u32 col )
+{
+	const C2D_Sprite *spr = (const C2D_Sprite *)spr_ptr;
+	const C2D_Image img = spr->image;
+	const C2D_DrawParams *params = &spr->params;
+	C2Di_Context *ctx = C2Di_GetContext();
+
+	if( !img.tex || !img.subtex )
+		return false;
+	if( !PSP_Reserve( 6, 4 ))
+		return false;
+
+	C2Di_SetMode(( ctx->flags & C2DiF_TintMode_Mask ) >> ( C2DiF_TintMode_Shift - C2DiF_Mode_Shift ));
+	C2Di_SetTex( img.tex );
+	C2Di_Update();
+
+	if( comb_dirty )
+		PSP_CombUpdate();
+
+	if( comb_b == 0.0f && comb_c == 0.0f && PSP_ModeTextured( ctx->flags ) && ctx->curTex )
+	{
+		float w = params->pos.w;
+		float h = params->pos.h;
+		float aw = fabsf( w );
+		float ah = fabsf( h );
+		float tw = (float)ctx->curTex->width;
+		float th = (float)ctx->curTex->height;
+		float u0 = img.subtex->left * tw;
+		float u1 = img.subtex->right * tw;
+		float v0 = ( 1.0f - img.subtex->top ) * th;
+		float v1 = ( 1.0f - img.subtex->bottom ) * th;
+		if( w < 0.0f ) { float tmp = u0; u0 = u1; u1 = tmp; }
+		if( h < 0.0f ) { float tmp = v0; v0 = v1; v1 = tmp; }
+
+		C2Di_AppendQuad();
+		C2Di_Vertex *v = &ctx->vtxBuf[ctx->vtxBufPos];
+		ctx->vtxBufPos += 4;
+
+		if( params->angle == 0.0f )
+		{
+			float lx0 = params->pos.x - params->center.x;
+			float ly0 = params->pos.y - params->center.y;
+			float x0 = comb_a * lx0 + comb_tx;
+			float x1 = comb_a * ( lx0 + aw ) + comb_tx;
+			float y0 = comb_d * ly0 + comb_ty;
+			float y1 = comb_d * ( ly0 + ah ) + comb_ty;
+
+			v[0].texcoord[0] = u0; v[0].texcoord[1] = v0; v[0].color = col; v[0].pos[0] = x0; v[0].pos[1] = y0; v[0].pos[2] = 0.0f;
+			v[1].texcoord[0] = u1; v[1].texcoord[1] = v0; v[1].color = col; v[1].pos[0] = x1; v[1].pos[1] = y0; v[1].pos[2] = 0.0f;
+			v[2].texcoord[0] = u0; v[2].texcoord[1] = v1; v[2].color = col; v[2].pos[0] = x0; v[2].pos[1] = y1; v[2].pos[2] = 0.0f;
+			v[3].texcoord[0] = u1; v[3].texcoord[1] = v1; v[3].color = col; v[3].pos[0] = x1; v[3].pos[1] = y1; v[3].pos[2] = 0.0f;
+		}
+		else
+		{
+			float s, c;
+			psp_sincosf( params->angle, &s, &c );
+			float lx0 = -params->center.x;
+			float ly0 = -params->center.y;
+			float lx1 = lx0 + aw;
+			float ly1 = ly0 + ah;
+			float px = params->pos.x;
+			float py = params->pos.y;
+
+			float x0c = lx0 * c, x0s = lx0 * s;
+			float x1c = lx1 * c, x1s = lx1 * s;
+			float y0c = ly0 * c, y0s = ly0 * s;
+			float y1c = ly1 * c, y1s = ly1 * s;
+
+			v[0].texcoord[0] = u0; v[0].texcoord[1] = v0; v[0].color = col;
+			v[0].pos[0] = comb_a * ( x0c - y0s + px ) + comb_tx;
+			v[0].pos[1] = comb_d * ( y0c + x0s + py ) + comb_ty;
+			v[0].pos[2] = 0.0f;
+
+			v[1].texcoord[0] = u1; v[1].texcoord[1] = v0; v[1].color = col;
+			v[1].pos[0] = comb_a * ( x1c - y0s + px ) + comb_tx;
+			v[1].pos[1] = comb_d * ( y0c + x1s + py ) + comb_ty;
+			v[1].pos[2] = 0.0f;
+
+			v[2].texcoord[0] = u0; v[2].texcoord[1] = v1; v[2].color = col;
+			v[2].pos[0] = comb_a * ( x0c - y1s + px ) + comb_tx;
+			v[2].pos[1] = comb_d * ( y1c + x0s + py ) + comb_ty;
+			v[2].pos[2] = 0.0f;
+
+			v[3].texcoord[0] = u1; v[3].texcoord[1] = v1; v[3].color = col;
+			v[3].pos[0] = comb_a * ( x1c - y1s + px ) + comb_tx;
+			v[3].pos[1] = comb_d * ( y1c + x1s + py ) + comb_ty;
+			v[3].pos[2] = 0.0f;
+		}
+		return true;
+	}
+
+	C2D_ImageTint tint;
+	C2D_PlainImageTint( &tint, col, 1.0f );
+	return C2D_DrawImage( img, params, &tint );
+}
+
 static void PSP_SolidMode( void )
 {
 	C2Di_SetMode( C2DiF_Mode_Solid );

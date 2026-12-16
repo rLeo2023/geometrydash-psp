@@ -51,7 +51,11 @@ typedef struct
 typedef struct
 {
     C2D_Sprite spr;
+#ifdef __PSP__
+    u32 color;
+#else
     C2D_ImageTint tint;
+#endif
     int obj;
     int layer;
     int col_type;
