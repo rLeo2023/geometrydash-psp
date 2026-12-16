@@ -1523,7 +1523,7 @@ void game_loop() {
             post_frame_time = (svcGetSystemTick() - start_post) / CPU_TICKS_PER_MSEC;
         }
 
-#ifdef __PSP__
+#if defined(__PSP__) && defined(PSP_PERF_LOG)
         /*
         A frame that came out late (it lost its vblank: 33 ms instead of 17)
         in full, to the log: which phase took it, where the player was, and
@@ -1562,7 +1562,7 @@ void game_loop() {
         }
 #endif
 
-#ifdef __PSP__
+#if defined(__PSP__) && defined(PSP_PERF_LOG)
         // where a frame's time goes, averaged every 2 s of play, to the log
         if (!game_paused && !state.dead) {
             static u32 n, sum[7], peak[7], sum_cr, sum_so, sum_ge, peak_ge, sum_post, peak_post;

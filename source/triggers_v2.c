@@ -1759,12 +1759,8 @@ typedef struct {
 } RotEntry;
 
 typedef struct {
-    Move moves[MAX_MOVES];
     Spawn spawns[MAX_SPAWNS];
-    Pulse pulses[MAX_PULSES];
     Rotate rotates[MAX_ROTATES];
-    Follow follows[MAX_FOLLOWS];
-    FollowPy follow_pys[MAX_FOLLOWS];
     TouchWatch touches[MAX_TOUCHES];
     OnDeathWatch on_deaths[MAX_ON_DEATHS];
     CollisionWatch colls[MAX_COLLS];
@@ -1780,22 +1776,32 @@ typedef struct {
     int nrot;
     RotEntry *rot;       // sparse rotated objects only (saves ~1.3 MB/checkpoint)
     u8 *act;             // bitset of objects.activated ((nobjs+7)/8 bytes)
-    Group groups[];
+    // Dynamically packed tail: moves[moves_hi], pulses[npulses],
+    // follows[follows_hi], follow_pys[follow_pys_hi], groups[ngroups]
+    // (saves ~45-55 KB per checkpoint on PSP-1000!)
+    u8 payload[];
 } Snapshot;
 
 void *trig2_save(void) {
     int n = st.max_group + 1;
-    Snapshot *s = malloc(sizeof(Snapshot) + sizeof(Group) * n);
+    int mh = st.moves_hi;
+    int np = st.npulses;
+    int fh = st.follows_hi;
+    int fph = st.follow_pys_hi;
+    size_t sz_moves = sizeof(Move) * mh;
+    size_t sz_pulses = sizeof(Pulse) * np;
+    size_t sz_follows = sizeof(Follow) * fh;
+    size_t sz_fpy = sizeof(FollowPy) * fph;
+    size_t sz_groups = sizeof(Group) * n;
+    Snapshot *s = malloc(sizeof(Snapshot) + sz_moves + sz_pulses + sz_follows + sz_fpy + sz_groups);
     if (!s) return NULL;
-    s->moves_hi = st.moves_hi;
-    s->follows_hi = st.follows_hi;
-    s->follow_pys_hi = st.follow_pys_hi;
-    if (st.moves_hi > 0) memcpy(s->moves, st.moves, sizeof(Move) * st.moves_hi);
+    s->moves_hi = mh;
+    s->follows_hi = fh;
+    s->follow_pys_hi = fph;
+    s->npulses = np;
+    s->ngroups = n;
     memcpy(s->spawns, st.spawns, sizeof(st.spawns));
-    if (st.npulses > 0) memcpy(s->pulses, st.pulses, sizeof(Pulse) * st.npulses);
     memcpy(s->rotates, st.rotates, sizeof(st.rotates));
-    if (st.follows_hi > 0) memcpy(s->follows, st.follows, sizeof(Follow) * st.follows_hi);
-    if (st.follow_pys_hi > 0) memcpy(s->follow_pys, st.follow_pys, sizeof(FollowPy) * st.follow_pys_hi);
     memcpy(s->touches, st.touches, sizeof(st.touches));
     memcpy(s->on_deaths, st.on_deaths, sizeof(st.on_deaths));
     memcpy(s->colls, st.colls, sizeof(st.colls));
@@ -1803,6 +1809,12 @@ void *trig2_save(void) {
     memcpy(s->items, item_counts, sizeof(item_counts));
     s->item_n = item_count_n;
     s->player_hidden = st.player_hidden;
+    u8 *p = s->payload;
+    if (sz_moves)   { memcpy(p, st.moves, sz_moves);           p += sz_moves; }
+    if (sz_pulses)  { memcpy(p, st.pulses, sz_pulses);         p += sz_pulses; }
+    if (sz_follows) { memcpy(p, st.follows, sz_follows);       p += sz_follows; }
+    if (sz_fpy)     { memcpy(p, st.follow_pys, sz_fpy);        p += sz_fpy; }
+    if (sz_groups)  { memcpy(p, st.groups, sz_groups); }
     s->act = NULL;
     if (objects.activated && nobjs > 0) {
         int nbytes = (nobjs + 7) >> 3;
@@ -1828,9 +1840,6 @@ void *trig2_save(void) {
             s->nrot = k;
         }
     }
-    s->npulses = st.npulses;
-    s->ngroups = n;
-    memcpy(s->groups, st.groups, sizeof(Group) * n);
     return s;
 }
 
@@ -1844,12 +1853,20 @@ void trig2_restore(const void *snapshot) {
     st.moves_hi = s->moves_hi;
     st.follows_hi = s->follows_hi;
     st.follow_pys_hi = s->follow_pys_hi;
-    if (st.moves_hi > 0) memcpy(st.moves, s->moves, sizeof(Move) * st.moves_hi);
+    size_t sz_moves = sizeof(Move) * s->moves_hi;
+    size_t sz_pulses = sizeof(Pulse) * s->npulses;
+    size_t sz_follows = sizeof(Follow) * s->follows_hi;
+    size_t sz_fpy = sizeof(FollowPy) * s->follow_pys_hi;
+    const u8 *p = s->payload;
+    if (sz_moves)   { memcpy(st.moves, p, sz_moves);           p += sz_moves; }
+    if (sz_pulses)  { memcpy(st.pulses, p, sz_pulses);         p += sz_pulses; }
+    if (sz_follows) { memcpy(st.follows, p, sz_follows);       p += sz_follows; }
+    if (sz_fpy)     { memcpy(st.follow_pys, p, sz_fpy);        p += sz_fpy; }
+    int gn = s->ngroups;
+    if (gn > MAX_GROUP) gn = MAX_GROUP;
+    if (gn > 0) memcpy(st.groups, p, sizeof(Group) * gn);
     memcpy(st.spawns, s->spawns, sizeof(st.spawns));
-    if (s->npulses > 0) memcpy(st.pulses, s->pulses, sizeof(Pulse) * s->npulses);
     memcpy(st.rotates, s->rotates, sizeof(st.rotates));
-    if (st.follows_hi > 0) memcpy(st.follows, s->follows, sizeof(Follow) * st.follows_hi);
-    if (st.follow_pys_hi > 0) memcpy(st.follow_pys, s->follow_pys, sizeof(FollowPy) * st.follow_pys_hi);
     memcpy(st.touches, s->touches, sizeof(st.touches));
     memcpy(st.on_deaths, s->on_deaths, sizeof(st.on_deaths));
     memcpy(st.colls, s->colls, sizeof(st.colls));
@@ -1883,7 +1900,7 @@ void trig2_restore(const void *snapshot) {
     group_pulses = 0;
     for (int i = 0; i < st.npulses; i++)
         if (st.pulses[i].active && st.pulses[i].target_type == 1) group_pulses++;
-    memcpy(st.groups, s->groups, sizeof(Group) * (s->ngroups < MAX_GROUP ? s->ngroups : MAX_GROUP));
+    // st.groups already restored from packed payload above
     st.player_x = state.player.x;
     st.player_y = state.player.y;
     npulsed = 0;

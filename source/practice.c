@@ -13,8 +13,8 @@
 #include "triggers_v2.h"
 
 #ifdef __PSP__
-// 100 checkpoints * (2*Player + trig2/color snapshots) is too much for PSP RAM
-#define MAX_CHECKPOINTS 50
+// 20 checkpoints keeps Practice Mode safe on PSP-1000 (32 MB RAM) even on heavy 2.1 levels
+#define MAX_CHECKPOINTS 20
 #else
 #define MAX_CHECKPOINTS 100
 #endif

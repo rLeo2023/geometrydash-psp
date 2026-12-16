@@ -1656,6 +1656,10 @@ void sort_viewable_objects(SpriteObject **objects, int count) {
             buckets[(src[i].key >> shift) & 0xFF]++;
         }
 
+        // Skip pass if every sprite shares the same byte at this shift
+        uint8_t first_b = (src[0].key >> shift) & 0xFF;
+        if (buckets[first_b] == (uint16_t)count) continue;
+
         uint16_t sum = 0;
         for (int i = 0; i < 256; i++) {
             uint16_t t = buckets[i];
@@ -2158,12 +2162,15 @@ float object_sorting_time = 0;
 float object_drawing_time = 0;
 
 
+static bool has_key_on_screen = false;
+
 void create_objects() {
 #ifdef __PSP__
     if (!particle_emit_lut_ready) init_particle_emit_lut();
     for (int c = 0; c < COL_CHANNEL_NUM; c++)
         chan_blending_lut[c] = channels[c].blending ? 1 : 0;
 #endif
+    has_key_on_screen = false;
     sprite_count = 0;
 
     // Player sprite
@@ -2290,6 +2297,8 @@ void create_objects() {
                 if (current_fading_effect != FADE_NONE || fade_val != 255) {
                     get_special_fading_vars(obj, fade_val, &calc_x);
                 }
+
+                if (id == KEY_OBJ) has_key_on_screen = true;
 
                 spawn_object_at_fade(
                     obj,
@@ -2550,7 +2559,7 @@ void draw_objects() {
             change_blending(col.blending);
 #endif
 
-            if (objects.id[obj->obj] == KEY_OBJ) {
+            if (has_key_on_screen && objects.id[obj->obj] == KEY_OBJ) {
                 // the key bobs (new sprite: the cached one stays put)
                 C2D_Sprite spr = obj->spr;
                 C2D_SpriteMove(&spr, 0.0f, key_float_offset(obj->obj));
