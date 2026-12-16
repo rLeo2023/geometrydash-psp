@@ -1963,9 +1963,9 @@ void collide_with_obj(Player *player, int obj) {
     float height = objects.height[obj];
 
 #ifdef __PSP__
-    // a 2.0 object's hitbox off its center (the teleport's sits 12 to the
-    // front), turned and flipped with it. The game's own table has none
-    if (objects.id[obj] >= 746 && (hitbox->x != 0 || hitbox->y != 0)) {
+    // Object hitbox offset from center (pads sit at the bottom of the tile,
+    // teleport sits 12 to the front), turned and flipped with it.
+    if (hitbox->x != 0 || hitbox->y != 0) {
         float hx = hitbox->x * OBJ_SCALE(obj) * (objects.flippedH[obj] ? -1 : 1);
         float hy = hitbox->y * OBJ_SCALE(obj) * (objects.flippedV[obj] ? -1 : 1);
         float r = DegToRad(objects.rotation[obj]);

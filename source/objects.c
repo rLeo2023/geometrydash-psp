@@ -53,7 +53,11 @@ const ObjectHitbox hitbox_34[] = {
 };
 
 const ObjectHitbox hitbox_35[] = {
+#ifdef __PSP__
+    { HITBOX_SPECIAL, 0.00, 0.00, 25.00, 8.00, COLLISION_BOX }
+#else
     { HITBOX_SPECIAL, 0.00, 0.00, 25.00, 4.00, COLLISION_BOX }
+#endif
 };
 
 const ObjectHitbox hitbox_36[] = {
