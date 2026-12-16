@@ -47,8 +47,8 @@ char *splash_texts[] = {
 #else
     "Wiidash walked so GD3DS could run!",
 #endif
-    "Also try Famidash!",
-    "Check out other TFDSoft projects!",
+    "Also try Counter-Strike PSP!",
+    "Check out other rLeo projects!",
     "Dont make dumb issues. Please.",
 #ifdef __PSP__
     "Formatting Memory Stick...",

@@ -33,14 +33,7 @@ static bool net_inited = false;
 static bool net_connected = false;
 
 int soc_init(void) {
-    if (net_inited) {
-        int st = 0;
-        if (sceNetApctlGetState(&st) == 0 && st == PSP_NET_APCTL_STATE_GOT_IP) {
-            net_connected = true;
-            return 0;
-        }
-        net_connected = false;
-    }
+    if (net_connected) return 0;
 
     if (!net_inited) {
         sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
@@ -87,8 +80,6 @@ int soc_init(void) {
         if (sceNetApctlGetState(&state) < 0) break;
         if (state == PSP_NET_APCTL_STATE_GOT_IP) {
             net_connected = true;
-            // Brief settle delay so gateway ARP/DNS is ready for the first request
-            sceKernelDelayThread(250 * 1000);
             psp_log("net: connected (GOT_IP)\n");
             return 0;
         }
@@ -161,8 +152,6 @@ int net_open_wifi_dialog(void) {
         sceNetApctlGetInfo(PSP_NET_APCTL_INFO_PRIMDNS, &dns_info);
         psp_log("net: wifi dialog connected (GOT_IP) ip=%s gw=%s dns=%s\n",
                 ip_info.ip, gw_info.gateway, dns_info.primaryDns);
-        // Let the PSP 6.61 inet/ARP stack settle right after Netconf closes
-        sceKernelDelayThread(300 * 1000);
         return 0;
     }
     net_connected = false;
