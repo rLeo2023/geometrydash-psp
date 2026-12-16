@@ -400,10 +400,12 @@ void main_menu_loop() {
 
     int chan_bg = get_col_channel_index(CHANNEL_BG);
     int chan_ground = get_col_channel_index(CHANNEL_GROUND);
+    int chan_ground2 = get_col_channel_index(CHANNEL_GROUND_2);
     int chan_line = get_col_channel_index(CHANNEL_LINE);
 
     channels[chan_bg].color = col;
     channels[chan_ground].color = col;
+    channels[chan_ground2].color = col;
     channels[chan_line].color = white;
 
     UIImage *title = (UIImage *) ui_get_element_by_tag(&default_screen_top, "title");

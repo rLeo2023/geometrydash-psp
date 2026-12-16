@@ -323,7 +323,10 @@ int gameplay_screen_top_loop() {
     if (settingsState.ultraDecimalPercent) decimal = MAX_DECIMAL_PERCENT;
 
     progress_bar->value = state.level_progress;
-    snprintf(percent->text, 32, "%.*f%%", decimal, state.level_progress);
+    if (decimal == 0)
+        snprintf(percent->text, 32, "%d%%", (int)state.level_progress);
+    else
+        snprintf(percent->text, 32, "%.*f%%", decimal, state.level_progress);
 
     ui_run_func_on_tag(&default_screen_top, "progressalert", ui_disable_element);
     ui_run_func_on_tag(&default_screen_top, "percent", ui_disable_element);

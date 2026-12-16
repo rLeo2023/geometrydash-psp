@@ -179,6 +179,7 @@ typedef struct {
     // played from the level selector's Extras (the Meltdown levels): GD's own,
     // so their coins are the gold ones and they go back to that selector
     bool extras_level;
+    bool world_level;
 
     // played from the Extras screen's map packs: verified levels too, so their
     // coins are the silver ones

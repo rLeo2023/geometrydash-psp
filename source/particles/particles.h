@@ -64,6 +64,9 @@ typedef struct {
 
     float emitterX;
     float emitterY;
+    float prevEmitterX;
+    float prevEmitterY;
+    bool hasPrevEmitter;
 
     float scale;
 

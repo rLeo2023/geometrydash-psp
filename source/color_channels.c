@@ -1,4 +1,6 @@
 #include <citro2d.h>
+#include <string.h>
+#include <stdint.h>
 #include "color_channels.h"
 #include "color.h"
 #include "math_helpers.h"
@@ -268,6 +270,7 @@ void upload_to_buffer(int obj, int channel) {
     if (objects.trig_duration[obj] == 0) {
         Color color_to_lerp = buffer->new_color;
 
+        buffer->active = false;
         channels[buffer_channel].color = color_to_lerp;
 #ifdef __PSP__
         channels[buffer_channel].alpha = buffer->new_alpha;
@@ -673,7 +676,20 @@ void col_snapshot_restore(const void *snap) {
 }
 
 // hue in degrees, like GD's
+// col_apply_hsv is a pure function and runs for most sprites every frame
+// (RGB->HSV->RGB in floats): a small direct-mapped memo of the last results
+typedef struct { uint32_t rgb; float h, s, v; uint8_t flags; uint8_t valid; Color out; } HsvMemo;
+static HsvMemo hsv_memo[128];
+
 Color col_apply_hsv(Color c, float hue, float sat, float val, bool s_add, bool v_add) {
+    uint32_t rgb = ((uint32_t)c.r << 16) | ((uint32_t)c.g << 8) | c.b;
+    uint32_t hb, sb, vb;
+    memcpy(&hb, &hue, 4); memcpy(&sb, &sat, 4); memcpy(&vb, &val, 4);
+    uint8_t fl = (s_add ? 1 : 0) | (v_add ? 2 : 0);
+    uint32_t hash = (rgb * 2654435761u) ^ (hb * 40503u) ^ (sb * 2246822519u) ^ (vb * 3266489917u) ^ fl;
+    HsvMemo *m = &hsv_memo[(hash >> 7) & 127];
+    if (m->valid && m->rgb == rgb && m->flags == fl && m->h == hue && m->s == sat && m->v == val)
+        return m->out;
     float h, s, v;
     convertRGBtoHSV(c.r, c.g, c.b, &h, &s, &v);
     h += hue; // degrees, both
@@ -685,6 +701,7 @@ Color col_apply_hsv(Color c, float hue, float sat, float val, bool s_add, bool v
     v = clampf(v, 0.f, 1.f);
     Color out;
     convertHSVtoRGB(h, s, v, &out.r, &out.g, &out.b);
+    m->rgb = rgb; m->h = hue; m->s = sat; m->v = val; m->flags = fl; m->valid = 1; m->out = out;
     return out;
 }
 

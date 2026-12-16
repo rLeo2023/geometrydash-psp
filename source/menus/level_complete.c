@@ -398,7 +398,7 @@ void level_complete_init() {
         ((state.current_data.coin1 && !level_data_sel->coin1) ||
          (state.current_data.coin2 && !level_data_sel->coin2) ||
          (state.current_data.coin3 && !level_data_sel->coin3));
-    bool shows_coins = !state.custom_level || state.extras_level || custom_has_new_coin;
+    bool shows_coins = !state.custom_level || (state.extras_level && !state.world_level) || custom_has_new_coin;
 
     if (!shows_coins || state.practice_mode || cheated) {
         ui_run_func_on_tag(&screen_top, "coin1", ui_disable_element);

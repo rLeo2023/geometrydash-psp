@@ -328,8 +328,22 @@ void trySnap(int block, Player *player) {
     }
 }
 
+// as gd3ds-2.1 gamemodeLinkedGravity: only same mode is linked, plus cube<->wave.
+// robot/spider are cube variants here, so they count as their own modes.
+static int linked_kind(const Player *p) {
+#ifdef __PSP__
+    if (p->gamemode == GAMEMODE_PLAYER) return p->robot ? 10 : (p->spider ? 11 : GAMEMODE_PLAYER);
+#endif
+    return p->gamemode;
+}
+static bool gravity_linked(const Player *a, const Player *b) {
+    int ka = linked_kind(a), kb = linked_kind(b);
+    if (ka == kb) return true;
+    return (ka == GAMEMODE_PLAYER && kb == GAMEMODE_DART) || (ka == GAMEMODE_DART && kb == GAMEMODE_PLAYER);
+}
+
 void flip_other_player(int current_player) {
-    if (state.dual && state.player.gamemode == state.player2.gamemode && state.player.upside_down == state.player2.upside_down) {
+    if (state.dual && gravity_linked(&state.player, &state.player2) && state.player.upside_down == state.player2.upside_down) {
         if (current_player == 0) {
             state.player2.upside_down = !state.player.upside_down;
             state.player2.vel_y /= -2;
@@ -499,9 +513,8 @@ void apply_pending_teleport(Player *player) {
 
 // Handle collision with special objects (orbs, pads, portals)
 void handle_special_hitbox(Player *player, int obj, const ObjectHitbox *hitbox) {
-    // an orb that stays on the player (MOVE following it) can be clicked again:
-    // every fresh press re-arms it, as in the original
-    if (state.input.pressedJump && GET_ACTIVATED(obj)) {
+    // an orb with Multi Activate (key 99) can be clicked again on a fresh press
+    if (state.input.pressedJump && GET_ACTIVATED(obj) && trig2_is_multi_activate(obj)) {
         switch (objects.id[obj]) {
             case YELLOW_ORB: case PINK_ORB: case GREEN_ORB: case RED_ORB:
             case BLACK_ORB: case DASH_ORB: case GRAVITY_DASH_ORB: case BLUE_ORB:

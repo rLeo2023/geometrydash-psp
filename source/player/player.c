@@ -534,7 +534,7 @@ void ball_gamemode(Player *player) {
     drag_particles[state.current_player].cfg.sourcePositionVariancey = (player->mini ? 4.f : 2.f);
 
     // If on ground (block or slope) and its buffering, do a jump
-    if ((player->slope_data.slope_id >= 0 || player->on_ground || player->on_ceiling) && player->buffering_state == BUFFER_READY) {        
+    if ((player->slope_data.slope_id >= 0 || player->on_ground || player->on_ceiling) && player->buffering_state == BUFFER_READY && !player->dashing) {        
         player->upside_down ^= 1;
 
         set_p_velocity(player, ballJumpHeights[state.speed], state.old_player.buffering_state == BUFFER_READY);
@@ -552,7 +552,8 @@ void ball_gamemode(Player *player) {
         player->jumped = true;
     }
     
-    player->rotation += player->ball_rotation_speed * get_ball_rotation_speed(player) * mult * STEPS_DT;
+    if (!player->dashing)
+        player->rotation += player->ball_rotation_speed * get_ball_rotation_speed(player) * mult * STEPS_DT;
 
     if (player->vel_y < -810) {
         player->vel_y = -810;
@@ -698,13 +699,21 @@ void wave_gamemode(Player *player) {
 #ifdef __PSP__
 /* ---- dash orbs (GD 2.1): the player travels along a fixed angle ---------- */
 
+// wrap angle into [-180, 180) like gd3ds-2.1's snapRotation360
+static float wrap_angle_180(float a) {
+    a = fmodf(a, 360.f);
+    if (a >= 180.f) a -= 360.f;
+    else if (a < -180.f) a += 360.f;
+    return a;
+}
+
 // the angle a dash orb throws the player at, from the object's rotation
 float dash_orb_angle(int obj) {
     float rotation = adjust_angle_y(objects.rotation[obj], objects.flippedH[obj]);
-    float angle = positive_fmodf(fmodf(-rotation, 360.f), 360.f);
-    if (fabsf(angle) > 90.f) angle = positive_fmodf((angle <= 0.f ? -180.f : 180.f) - angle, 360.f);
-    if (angle > 70.f) angle = (angle >= 180.f) ? -70.f : 70.f;
-    else if (angle < -70.f) angle = (angle > -180.f) ? -70.f : 70.f;
+    float angle = wrap_angle_180(-rotation);
+    if (fabsf(angle) > 90.f) angle = wrap_angle_180((angle <= 0.f ? -180.f : 180.f) - angle);
+    if (angle > 70.f) angle = 70.f;
+    else if (angle < -70.f) angle = -70.f;
     return angle;
 }
 
@@ -1277,10 +1286,12 @@ void handle_player(Player *player) {
 
     // The svc calls are for profiling
     u64 start = svcGetSystemTick();
-    collide_with_objects(player);
+    if (!state.end_wall_anim_playing) {
+        collide_with_objects(player);
 #ifdef __PSP__
-    apply_pending_teleport(player);
+        apply_pending_teleport(player);
 #endif
+    }
     u64 end = svcGetSystemTick();
     u64 ticks = end - start;
     collision_time += ticks / CPU_TICKS_PER_MSEC;
@@ -1640,7 +1651,7 @@ void draw_player(Player *player) {
     // Don't draw player if respawning and should hide
     if (state.respawn_effect_data.active && state.respawn_effect_data.hide_player) return;
 #ifdef __PSP__
-    if (trig2_player_hidden()) return;
+    if (game_state == STATE_GAME && trig2_player_hidden()) return;
 #endif
 
 #ifdef __PSP__

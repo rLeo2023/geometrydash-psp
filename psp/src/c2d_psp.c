@@ -1253,6 +1253,54 @@ bool C2D_DrawImage( C2D_Image img, const C2D_DrawParams *params, const C2D_Image
 	C2Di_SetTex( img.tex );
 	C2Di_Update();
 
+	if( comb_dirty )
+		PSP_CombUpdate();
+
+	// Ultra-fast path for axis-aligned textured sprites with uniform plain tint
+	// (the overwhelming majority of GD blocks/deco): skip CalcQuad, 4 SubTexture
+	// calls, SwapUV, and 4x PutVtx/TintColor checks.
+	if( params->angle == 0.0f && comb_b == 0.0f && comb_c == 0.0f &&
+		PSP_ModeTextured( ctx->flags ) && ctx->curTex &&
+		tint[0].blend >= 1.0f && tint[1].blend >= 1.0f &&
+		tint[2].blend >= 1.0f && tint[3].blend >= 1.0f &&
+		tint[0].color == tint[1].color && tint[0].color == tint[2].color && tint[0].color == tint[3].color )
+	{
+		float w = params->pos.w;
+		float h = params->pos.h;
+		float px = params->pos.x;
+		float py = params->pos.y;
+		float cx = params->center.x;
+		float cy = params->center.y;
+		float lx0 = px - cx;
+		float lx1 = lx0 + fabsf( w );
+		float ly0 = py - cy;
+		float ly1 = ly0 + fabsf( h );
+
+		float x0 = comb_a * lx0 + comb_tx;
+		float x1 = comb_a * lx1 + comb_tx;
+		float y0 = comb_d * ly0 + comb_ty;
+		float y1 = comb_d * ly1 + comb_ty;
+
+		float tw = (float)ctx->curTex->width;
+		float th = (float)ctx->curTex->height;
+		float u0 = img.subtex->left * tw;
+		float u1 = img.subtex->right * tw;
+		float v0 = ( 1.0f - img.subtex->top ) * th;
+		float v1 = ( 1.0f - img.subtex->bottom ) * th;
+		if( w < 0.0f ) { float tmp = u0; u0 = u1; u1 = tmp; }
+		if( h < 0.0f ) { float tmp = v0; v0 = v1; v1 = tmp; }
+
+		u32 col = tint[0].color;
+		C2Di_AppendQuad();
+		C2Di_Vertex *v = &ctx->vtxBuf[ctx->vtxBufPos];
+		ctx->vtxBufPos += 4;
+		v[0].texcoord[0] = u0; v[0].texcoord[1] = v0; v[0].color = col; v[0].pos[0] = x0; v[0].pos[1] = y0; v[0].pos[2] = 0.0f;
+		v[1].texcoord[0] = u1; v[1].texcoord[1] = v0; v[1].color = col; v[1].pos[0] = x1; v[1].pos[1] = y0; v[1].pos[2] = 0.0f;
+		v[2].texcoord[0] = u0; v[2].texcoord[1] = v1; v[2].color = col; v[2].pos[0] = x0; v[2].pos[1] = y1; v[2].pos[2] = 0.0f;
+		v[3].texcoord[0] = u1; v[3].texcoord[1] = v1; v[3].color = col; v[3].pos[0] = x1; v[3].pos[1] = y1; v[3].pos[2] = 0.0f;
+		return true;
+	}
+
 	C2Di_CalcQuad( &quad, params );
 
 	Tex3DS_SubTextureTopLeft( img.subtex, &tl[0], &tl[1] );

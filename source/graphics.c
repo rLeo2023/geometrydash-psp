@@ -569,14 +569,14 @@ static inline int get_color_channel(int col_type, int obj, const GameObject *gam
         if (objects.v1p9_col_channel[obj]) {
             // If pulserods, use base instead of detail
             if (obj_id >= 15 && obj_id <= 17) {
-                if (col_type == COLOR_TYPE_BASE) col_channel = objects.v1p9_col_channel[obj];
+                if (col_type != COLOR_TYPE_DETAIL) col_channel = objects.v1p9_col_channel[obj];
             } else {
                 if (col_type == COLOR_TYPE_DETAIL) col_channel = objects.v1p9_col_channel[obj];
             }
         } else {
             // 2.0 color channels, here for 1.9 levels that got updated in 2.0 (and for making 1.9 levels in 2.2)
             if (objects.col_channel[obj]) {
-                if (col_type == COLOR_TYPE_BASE) {
+                if (col_type != COLOR_TYPE_DETAIL) {
                     col_channel = objects.col_channel[obj];
                 } else if (!obj_has_main(game_obj)) {
                     col_channel = objects.col_channel[obj];
@@ -595,7 +595,8 @@ static inline int get_color_channel(int col_type, int obj, const GameObject *gam
                     int def = game_obj->detail_color ? game_obj->detail_color : 1;
                     int base_def = game_obj->base_color;
                     if (obj_has_main(game_obj) ||
-                        (!objects.col_channel[obj] && objects.detail_col_channel[obj] != def && objects.detail_col_channel[obj] != base_def))
+                        ((!objects.col_channel[obj] || objects.col_channel[obj] == base_def) &&
+                         objects.detail_col_channel[obj] != def && objects.detail_col_channel[obj] != base_def))
                         col_channel = objects.detail_col_channel[obj];
 #else
                     if (obj_has_main(game_obj)) {
@@ -802,8 +803,9 @@ float get_rotation_speed(int id) {
             // GD 2.1's rotating objects (their speed in gd3ds-2.1's
             // getRotationSpeed); 88..742 are the base table's below
             static const struct { short id; short speed; } spin2p1[] = {
+                { 1022, 180 }, // green orb
                 { 1330, 180 }, // the black orb turns (gd3ds-2.1's getRotationSpeed)
-                // 1582-1584 fireballs: rotation is driven by rotate triggers (1346) in level; no own spin
+                { 1582, 180 }, // fireball (gd3ds-2.1's getRotationSpeed)
                 { 1521, 180 }, { 1525, 180 },
                 { 1522, 150 }, { 1526, 150 },
                 { 1523, 120 }, { 1527, 120 },
@@ -1305,7 +1307,7 @@ void spawn_object_at(
         vo->layer = 0;
         vo->col_type = get_color_type(obj, obj->color_type);
         vo->opacity = obj->opacity;
-        vo->col_channel = chan_of_cached(chan_of, vo->col_type, obj_game, obj);
+        vo->col_channel = chan_of_cached(chan_of, obj->color_type, obj_game, obj);
         if (set_sprite_tint(vo, obj_opacity, base_channel, tints, has_fade, fade_val, fade_glow)) {
             viewable_objects_ptr[sprite_count] = vo;
             sprite_count++;
@@ -1413,7 +1415,7 @@ void spawn_object_at(
             vo->layer = i + 2;
             vo->col_type = get_color_type(obj, c->color_type);
             vo->opacity = c->opacity;
-            vo->col_channel = chan_of_cached(chan_of, vo->col_type, obj_game, obj);
+            vo->col_channel = chan_of_cached(chan_of, c->color_type, obj_game, obj);
 #ifdef __PSP__
             // a glow detail: gd3ds-2.1's getGlowChannel (the object's own color,
             // or the background light for the few ids that use it), not a flat
@@ -2107,6 +2109,14 @@ void create_objects() {
     const float screen_w = SCREEN_WIDTH / SCALE;
     const float screen_h = SCREEN_HEIGHT / SCALE;
     const bool mirror_neg = (state.mirror_mult < 0);
+    const float cam_x = state.camera_x;
+    const float cam_y = state.camera_y;
+    const int obj_count = objects.count;
+    const float * __restrict ox = objects.x;
+    const float * __restrict oy = objects.y;
+    const u16 * __restrict oids = objects.id;
+    const bool * __restrict otoggled = objects.toggled;
+    const bool no_fade_fx = (current_fading_effect == FADE_NONE);
     u64 start = svcGetSystemTick();
     // Create sprites (2-section margin so large scaled deco/bossfight pieces aren't clipped early)
 #ifdef __PSP__
@@ -2123,15 +2133,24 @@ void create_objects() {
 
             Section *sec = get_section(sx, sy);
             if (!sec || !sec->objects) continue;
-            for (int i = 0; i < sec->object_count; i++) {
-                int obj = sec->objects[i];
-                if (obj < 0 || obj >= objects.count) continue;
-                if (objects.toggled[obj]) continue;
-                int id = objects.id[obj];
+            const int * __restrict sec_objs = sec->objects;
+            const int sec_n = sec->object_count;
+            for (int i = 0; i < sec_n; i++) {
+                int obj = sec_objs[i];
+                if ((unsigned)obj >= (unsigned)obj_count) continue;
+                if (otoggled[obj]) continue;
+                int id = oids[obj];
                 if (!is_valid_object(id)) continue;
+#ifdef __PSP__
+                {
+                    const GameObject *go = &game_objects[id];
+                    if (go->texture < 0 && go->child_count == 0 && go->glow_frame < 0 && id != 914 && id != 1615)
+                        continue;
+                }
+#endif
                 
-                float calc_x = (objects.x[obj] - state.camera_x);
-                float calc_y = SCREEN_HEIGHT - ((objects.y[obj] - state.camera_y));  
+                float calc_x = (ox[obj] - cam_x);
+                float calc_y = SCREEN_HEIGHT - ((oy[obj] - cam_y));  
 #ifdef __PSP__
                 float obj_scale = OBJ_SCALE(obj);
                 // as far off the screen as the object's own sprites reach
@@ -2142,7 +2161,7 @@ void create_objects() {
                 float reach = cull_r * obj_scale * 1.3f + 8.f;
                 if (reach < CULL_MARGIN && cull_r <= 0.f)
                     reach = CULL_MARGIN;
-                if (current_fading_effect != FADE_NONE) reach = CULL_MARGIN;
+                if (!no_fade_fx) reach = CULL_MARGIN;
 #else
                 const float reach = 60.f;
 #endif
@@ -2308,33 +2327,45 @@ void draw_spider_dash_effects(float delta) {
 }
 void draw_player_effects() {
     change_blending(true);
+#ifdef __PSP__
+    bool hidden = (game_state == STATE_GAME && trig2_player_hidden());
+#else
+    bool hidden = false;
+#endif
     for (int i = 0; i < 2; i++) {
-        drawParticleSystem(&drag_particles[i], 0, 0, 1.f);
-        drawParticleSystem(&ship_fire_particles[i], 0, 0, 1.f);
-        drawParticleSystem(&robot_fire_particles[i], 0, 0, 1.f);
-        drawParticleSystem(&ship_secondary_particles[i], 0, 0, 1.f);
-        drawParticleSystem(&secondary_particles[i], 0, 0, 1.f);
-        drawParticleSystem(&burst_particles[i], 0, 0, 1.f);
-        drawParticleSystem(&land_particles[i], 0, 0, 1.f);
+        if (!hidden) {
+            drawParticleSystem(&drag_particles[i], 0, 0, 1.f);
+            drawParticleSystem(&ship_fire_particles[i], 0, 0, 1.f);
+            drawParticleSystem(&robot_fire_particles[i], 0, 0, 1.f);
+            drawParticleSystem(&ship_secondary_particles[i], 0, 0, 1.f);
+            drawParticleSystem(&secondary_particles[i], 0, 0, 1.f);
+            drawParticleSystem(&burst_particles[i], 0, 0, 1.f);
+            drawParticleSystem(&land_particles[i], 0, 0, 1.f);
+        }
         drawParticleSystem(&explosion_particles[i], 0, 0, 1.f);
     }
     drawParticleSystem(&brick_destroy_particles, 0, 0, 1.f);
     drawParticleSystem(&coin_pickup_particles, 0, 0, 1.f);
     drawParticleSystem(&glitter_particles, 0, 0, 1.f);
-    if (!settingsState.lowDetailMode) draw_p1_trail(&state.player, 0);
-    if (!settingsState.noPlayerTrail && !settingsState.lowDetailMode) MotionTrail_Draw(&trail_p1);
+    if (!hidden) {
+        if (!settingsState.lowDetailMode) draw_p1_trail(&state.player, 0);
+        if (!settingsState.noPlayerTrail && !settingsState.lowDetailMode) MotionTrail_Draw(&trail_p1);
 #ifdef __PSP__
-    {
-        u64 t0 = svcGetSystemTick();
-        MotionTrail_DrawWaveTrail(&wave_trail_p1);
-        psp_wave_draw_us += (u32)((svcGetSystemTick() - t0) / CPU_TICKS_PER_MSEC * 1000);
-    }
+        {
+            u64 t0 = svcGetSystemTick();
+            MotionTrail_DrawWaveTrail(&wave_trail_p1);
+            psp_wave_draw_us += (u32)((svcGetSystemTick() - t0) / CPU_TICKS_PER_MSEC * 1000);
+        }
 #else
-    MotionTrail_DrawWaveTrail(&wave_trail_p1);
+        MotionTrail_DrawWaveTrail(&wave_trail_p1);
 #endif
+    }
 }
 
 void draw_post_player_effects() {
+#ifdef __PSP__
+    if (game_state == STATE_GAME && trig2_player_hidden()) return;
+#endif
     change_blending(true);
     for (int i = 0; i < 2; i++) {
         drawParticleSystem(&drag_particles_2[i], 0, 0, 1.f);
@@ -2359,18 +2390,23 @@ void draw_player_graphics() {
     draw_player_effects();
     draw_spider_dash_effects(delta);
 
-    if (!settingsState.lowDetailMode) draw_p1_trail(&state.player2, 1);
-    
-    if (!settingsState.noPlayerTrail && !settingsState.lowDetailMode) MotionTrail_Draw(&trail_p2);
 #ifdef __PSP__
-    {
-        u64 t0 = svcGetSystemTick();
-        MotionTrail_DrawWaveTrail(&wave_trail_p2);
-        psp_wave_draw_us += (u32)((svcGetSystemTick() - t0) / CPU_TICKS_PER_MSEC * 1000);
-    }
-#else
-    MotionTrail_DrawWaveTrail(&wave_trail_p2);
+    if (!(game_state == STATE_GAME && trig2_player_hidden()))
 #endif
+    {
+        if (!settingsState.lowDetailMode) draw_p1_trail(&state.player2, 1);
+        
+        if (!settingsState.noPlayerTrail && !settingsState.lowDetailMode) MotionTrail_Draw(&trail_p2);
+#ifdef __PSP__
+        {
+            u64 t0 = svcGetSystemTick();
+            MotionTrail_DrawWaveTrail(&wave_trail_p2);
+            psp_wave_draw_us += (u32)((svcGetSystemTick() - t0) / CPU_TICKS_PER_MSEC * 1000);
+        }
+#else
+        MotionTrail_DrawWaveTrail(&wave_trail_p2);
+#endif
+    }
     change_blending(false);
     state.current_player = 0;
     draw_checkpoints();

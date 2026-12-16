@@ -601,7 +601,7 @@ void trig2_parse_object(int obj, char **tokens, int count) {
                 else if (atoi(v)) pickup_flag[obj] = 1;
             }
         }
-        if (key == 97 || key == 98) {
+        if (key == 97 || key == 98 || key == 99) {
             if (!custom_rot_flags) {
                 custom_rot_speed = calloc(nobjs, sizeof(float));
                 custom_rot_flags = calloc(nobjs, sizeof(u8));
@@ -610,8 +610,10 @@ void trig2_parse_object(int obj, char **tokens, int count) {
                 if (key == 97) {
                     custom_rot_speed[obj] = atof(v);
                     custom_rot_flags[obj] |= 1;
-                } else if (atoi(v) != 0) {
-                    custom_rot_flags[obj] |= 2;
+                } else if (key == 98) {
+                    if (atoi(v) != 0) custom_rot_flags[obj] |= 2;
+                } else if (key == 99) {
+                    if (atoi(v) != 0) custom_rot_flags[obj] |= 4;
                 }
             }
         }
@@ -705,7 +707,7 @@ void trig2_parse_object(int obj, char **tokens, int count) {
             case 101: t->move_target_mode = (u8)atoi(v); break;
             case 104: t->count_multi = atoi(v) != 0; break;
             // rotate trigger
-            case 68: t->rotate_deg = atof(v); break;
+            case 68: t->rotate_deg += atof(v); break;
             case 69: t->rotate_deg += (float)atoi(v) * 360.f; break; // times360
             case 70: t->rotate_lock = atoi(v) != 0; break; // lock object rotation
             case 71:
@@ -805,6 +807,7 @@ void trig2_level_loaded(void) {
 }
 
 void trig2_free(void) {
+    st.player_hidden = false;
     free(trigs); trigs = NULL; ntrigs = trigs_cap = 0;
     free(count_objs); count_objs = NULL; count_n = count_cap = 0;
     free(coll_blocks); coll_blocks = NULL; coll_block_n = coll_block_cap = 0;
@@ -933,17 +936,21 @@ static void rotate_group(int g, int center, float ddeg, bool lock_rotation) {
     if (!ddeg || g <= 0 || g >= MAX_GROUP || !gm_data || !has_rotations) return;
     bool has_center = false;
     float cx = 0, cy = 0;
-    // When center == g (e.g. Future Funk 16% groups 198/199), rotate each object
-    // around its own center in place rather than orbiting around the first object.
+    // When center == g (e.g. Future Funk 16% groups 198/199) or when the center
+    // group does not have exactly 1 non-trigger object (as in GD 2.1, e.g. Simple
+    // Level 76% group 21), rotate each object around its own center in place
+    // rather than orbiting around an arbitrary first object.
     if (center > 0 && center < MAX_GROUP && center != g) {
+        int center_count = 0;
         for (int i = gm_start[center]; i < gm_start[center + 1]; i++) {
             int o = gm_data[i];
             if (is_trigger_obj(o)) continue;
             cx = objects.x[o];
             cy = objects.y[o];
-            has_center = true;
-            break;
+            center_count++;
+            if (center_count > 1) break;
         }
+        has_center = (center_count == 1);
     }
     float rad = -ddeg * (3.14159265f / 180.f);
     float c = cosf(rad), s = sinf(rad);
@@ -1048,7 +1055,7 @@ float trig2_orig_y(int obj) {
 }
 
 bool trig2_rot_override(int obj, float *speed_out) {
-    if (!custom_rot_flags || obj < 0 || obj >= nobjs || !custom_rot_flags[obj]) return false;
+    if (!custom_rot_flags || obj < 0 || obj >= nobjs || !(custom_rot_flags[obj] & 3)) return false;
     if (custom_rot_flags[obj] & 2) {
         if (speed_out) *speed_out = 0.f;
         return true;
@@ -1058,6 +1065,11 @@ bool trig2_rot_override(int obj, float *speed_out) {
         return true;
     }
     return false;
+}
+
+bool trig2_is_multi_activate(int obj) {
+    if (!custom_rot_flags || obj < 0 || obj >= nobjs) return false;
+    return (custom_rot_flags[obj] & 4) != 0;
 }
 
 bool trig2_get_toggle(int obj, int *group, bool *activate, bool *spawn_only_flag) {

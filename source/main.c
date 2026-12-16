@@ -1153,6 +1153,10 @@ void game_loop() {
             u64 ticks_obj = end_obj - start_obj;
             sprite_drawing_time = ticks_obj / CPU_TICKS_PER_MSEC;
 
+            // Update player particles right before drawing so newly emitted
+            // particles match the current frame's player position (no 1-frame gap at 30fps)
+            update_player_effects(delta);
+
 #ifdef __PSP__
             {
                 // autoload test: what's on screen and its colors, now and then
@@ -1327,9 +1331,11 @@ void game_loop() {
             C2D_ViewTranslate(0, -CAM_Y_MTX_OFFSET);
             C2D_ViewScale(1/SCALE, 1/SCALE);
             
+#ifndef __PSP__
             change_blending(true);
             draw_touch_effect();
             change_blending(false);
+#endif
 
             gameplay_screen_bot_loop();
             draw_level_complete();
@@ -1409,10 +1415,12 @@ void game_loop() {
         */
         if (!game_paused) {
             u64 start_post = svcGetSystemTick();
+#ifndef __PSP__
             update_bottom_particles(delta);
             update_touch_effect(delta);
+#endif
             u64 start_part = svcGetSystemTick();
-            update_player_effects(delta);
+            // update_player_effects(delta) now runs before drawing to avoid 1-frame lag
 
             // End wall particles
             if (level_info.wall_y > 0) {

@@ -447,6 +447,12 @@ void draw_use_effects(UseEffectPool *pool) {
             if (!pool->stationary) {
                 // If obj is positive, it is an object, else it is a player
                 if (effect->obj >= 0) { // Obj
+#ifdef __PSP__
+                    if (effect->obj < objects.count) {
+                        x = objects.x[effect->obj];
+                        y = objects.y[effect->obj];
+                    }
+#endif
                     float tmp_x = (x - state.camera_x);
                     float fade_scale = 1.f;
                     get_fade_vars(effect->obj, tmp_x, &fade_x, &fade_y, &fade_scale);

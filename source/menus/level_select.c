@@ -223,8 +223,9 @@ static const char *extras_creators[EXTRAS_LEVELS_NUM] = {
     "RobTop", "RobTop", "RobTop", "RobTop", "RobTop"
 };
 
-// each one's save, read when the selector opens
+// each one's save, lazy-loaded on demand and cached
 static LevelData extras_level_data[EXTRAS_LEVELS_NUM];
+static bool extras_level_loaded[EXTRAS_LEVELS_NUM];
 
 // the save file's name, and the stars GD gives them (their official value,
 // the one the level complete and the profile show)
@@ -279,7 +280,18 @@ static const MainLevelDefinition *level_def(int level) {
 
 static LevelData *level_stats(int level) {
 #ifdef __PSP__
-    return extras_mode ? &extras_level_data[extras_offset() + level] : &main_level_data[level];
+    if (extras_mode) {
+        int idx = extras_offset() + level;
+        if (idx >= 0 && idx < EXTRAS_LEVELS_NUM && !extras_level_loaded[idx]) {
+            char file[516];
+            snprintf(file, sizeof(file), "ext_%s_%s",
+                     extras_levels[idx].level_name, extras_creators[idx]);
+            peek_level_progress(file, &extras_level_data[idx]);
+            extras_level_loaded[idx] = true;
+        }
+        return &extras_level_data[idx];
+    }
+    return &main_level_data[level];
 #else
     return &main_level_data[level];
 #endif
@@ -518,6 +530,7 @@ void action_open_level(UIElement* e) {
         // external list's popup gives it (ext_<name>_<creator>)
         state.custom_level = true;
         state.extras_level = true;
+        state.world_level = (extras_mode == 2);
         snprintf(state.custom_level_path, sizeof(state.custom_level_path), "%s",
                  extras_levels[idx].gmd_path);
         snprintf(state.extras_song_path, sizeof(state.extras_song_path), "%s",
@@ -713,17 +726,16 @@ void level_select_loop() {
     exit_flag = false;
     state.custom_level = false;
     state.extras_level = false;
+    state.world_level = false;
     state.mappack_level = false;
 #ifdef __PSP__
     extras_mode = level_select_extras;
     if (extras_mode) {
-        // each level's own save (the file the external list's popup would use)
-        for (int i = 0; i < EXTRAS_LEVELS_NUM; i++) {
-            char file[516];
-            snprintf(file, sizeof(file), "ext_%s_%s",
-                     extras_levels[i].level_name, extras_creators[i]);
-            peek_level_progress(file, &extras_level_data[i]);
-        }
+        // Only invalidate the current level's cached save so returning from
+        // gameplay refreshes it without reading all 13 saves from Memory Stick.
+        int idx = extras_offset() + curr_level_id;
+        if (idx >= 0 && idx < EXTRAS_LEVELS_NUM)
+            extras_level_loaded[idx] = false;
     }
 #endif
     dragDistance = 0;

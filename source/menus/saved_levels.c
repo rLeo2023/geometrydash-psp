@@ -302,35 +302,65 @@ static void parse_online_search_results(const char *raw) {
     free(levels_buf);
 }
 static bool saved_has_more = false;
+typedef struct {
+    char name[128];
+    time_t mtime;
+} SavedFileInfo;
+
+static int cmp_saved_file_desc(const void *a, const void *b) {
+    const SavedFileInfo *fa = (const SavedFileInfo *)a;
+    const SavedFileInfo *fb = (const SavedFileInfo *)b;
+    if (fb->mtime > fa->mtime) return 1;
+    if (fb->mtime < fa->mtime) return -1;
+    return strcmp(fb->name, fa->name);
+}
+
 static void load_local_saved_levels(void) {
     online_result_count = 0;
     saved_has_more = false;
     mkdir(SAVED_LEVELS_DIR, 0777);
     DIR *d = opendir(SAVED_LEVELS_DIR);
     if (!d) return;
-    int skip = online_search_page * MAX_ONLINE_RESULTS;
-    int seen = 0;
+
+    int cap = 32, nfiles = 0;
+    SavedFileInfo *files = malloc(cap * sizeof(SavedFileInfo));
+    if (!files) { closedir(d); return; }
+
     struct dirent *ent;
     while ((ent = readdir(d)) != NULL) {
         const char *ext = strrchr(ent->d_name, '.');
         if (!ext || strcasecmp(ext, ".gmd") != 0) continue;
-        if (seen < skip) { seen++; continue; }
-        if (online_result_count >= MAX_ONLINE_RESULTS) {
-            saved_has_more = true;
-            break;
+        if (nfiles >= cap) {
+            cap *= 2;
+            SavedFileInfo *nf = realloc(files, cap * sizeof(SavedFileInfo));
+            if (!nf) break;
+            files = nf;
         }
-        seen++;
-
+        snprintf(files[nfiles].name, sizeof(files[nfiles].name), "%s", ent->d_name);
         char full[256];
         snprintf(full, sizeof(full), "%s/%s", SAVED_LEVELS_DIR, ent->d_name);
+        struct stat st;
+        files[nfiles].mtime = (stat(full, &st) == 0) ? st.st_mtime : 0;
+        nfiles++;
+    }
+    closedir(d);
+
+    if (nfiles > 1) qsort(files, nfiles, sizeof(SavedFileInfo), cmp_saved_file_desc);
+
+    int skip = online_search_page * MAX_ONLINE_RESULTS;
+    if (skip + MAX_ONLINE_RESULTS < nfiles) saved_has_more = true;
+
+    for (int fi = skip; fi < nfiles && online_result_count < MAX_ONLINE_RESULTS; fi++) {
+        char full[256];
+        snprintf(full, sizeof(full), "%s/%s", SAVED_LEVELS_DIR, files[fi].name);
         size_t sz = 0;
         char *buf = read_file(full, &sz);
         if (!buf) continue;
 
         OnlineLevelEntry *e = &online_results[online_result_count];
         memset(e, 0, sizeof(*e));
-        e->id = atoi(ent->d_name);
-        snprintf(e->name, sizeof(e->name), "%s", ent->d_name);
+        e->id = atoi(files[fi].name);
+        snprintf(e->name, sizeof(e->name), "%s", files[fi].name);
         snprintf(e->creator, sizeof(e->creator), "Saved");
         snprintf(e->song_name, sizeof(e->song_name), "Saved Level");
         snprintf(e->song_artist, sizeof(e->song_artist), "");
@@ -365,7 +395,7 @@ static void load_local_saved_levels(void) {
 
         online_result_count++;
     }
-    closedir(d);
+    free(files);
 }
 #endif
 

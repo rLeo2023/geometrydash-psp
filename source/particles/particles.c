@@ -213,6 +213,13 @@ void initParticle(ParticleSystem* ps, const ParticleDefinition* cfg, int i) {
                         cfg->rotatePerSecondVariance * rand_minus1_1();
 
         d->degreesPerSecond[i] = C3D_AngleFromDegrees(degPerSec);
+
+        // Compute initial radial position immediately so newly emitted Mode B
+        // particles don't sit at (emitterX, emitterY) for their first frame.
+        d->relx[i] = -cosf(angle) * startRadius;
+        d->rely[i] = -sinf(angle) * startRadius;
+        d->posx[i] = ps->emitterX + d->relx[i];
+        d->posy[i] = ps->emitterY + d->rely[i];
     }
 }
 
@@ -237,24 +244,6 @@ void updateParticleSystem(ParticleSystem* ps, float dt) {
         return;
 
     ParticleData* d = &ps->data;
-
-    // Emission
-    if (ps->emissionRate > 0.0f && ps->emitting) {
-        float rate = 1.0f / ps->emissionRate;
-
-        ps->emitCounter += dt;
-
-        int emitCount = (int)(ps->emitCounter / rate);
-
-        for (int i = 0; i < emitCount && d->count < d->capacity; i++) {
-            int idx = d->count++;
-            initParticle(ps, &ps->cfg, idx);
-        }
-
-        ps->emitCounter -= rate * emitCount;
-
-        ps->elapsed += dt;
-    }
 
     int count = d->count;
 
@@ -355,6 +344,41 @@ void updateParticleSystem(ParticleSystem* ps, float dt) {
     // Rotation
     for (int i = 0; i < count; i++)
         d->rotation[i] += d->deltaRotation[i] * dt;
+
+    // Emission (after updating existing particles so newly spawned ones stay
+    // glued to the emitter even at 20-30 FPS, interpolated along emitter motion)
+    if (ps->emissionRate > 0.0f && ps->emitting) {
+        float rate = 1.0f / ps->emissionRate;
+
+        ps->emitCounter += dt;
+
+        int emitCount = (int)(ps->emitCounter / rate);
+        float curX = ps->emitterX;
+        float curY = ps->emitterY;
+        float dx = curX - ps->prevEmitterX;
+        float dy = curY - ps->prevEmitterY;
+        bool interp = ps->hasPrevEmitter && !ps->stationary && !ps->relativeStationary &&
+                      emitCount > 1 && fabsf(dx) < 80.f && fabsf(dy) < 80.f;
+
+        for (int i = 0; i < emitCount && d->count < d->capacity; i++) {
+            if (interp) {
+                float t = (float)(i + 1) / (float)emitCount;
+                ps->emitterX = ps->prevEmitterX + dx * t;
+                ps->emitterY = ps->prevEmitterY + dy * t;
+            }
+            int idx = d->count++;
+            initParticle(ps, &ps->cfg, idx);
+        }
+
+        ps->emitterX = curX;
+        ps->emitterY = curY;
+        ps->emitCounter -= rate * emitCount;
+        ps->elapsed += dt;
+    }
+
+    ps->prevEmitterX = ps->emitterX;
+    ps->prevEmitterY = ps->emitterY;
+    ps->hasPrevEmitter = ps->emitting;
 }
 
 static float* alloc_array(int count) {

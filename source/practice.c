@@ -174,6 +174,14 @@ void restore_checkpoint() {
 
     state.player = check->p1;
     state.player2 = check->p2;
+    // as gd3ds-2.1: no leftover platform speed or stale jump buffer on either player
+    state.player.platform_velocity = state.player.last_platform_velocity = 0.f;
+    state.player2.platform_velocity = state.player2.last_platform_velocity = 0.f;
+    state.player.buffering_state = state.input.holdJump ? BUFFER_READY : BUFFER_NONE;
+    state.player2.buffering_state = state.input.holdJump ? BUFFER_READY : BUFFER_NONE;
+    state.old_player = state.player;
+    // both dual players always share x: never bring back a gap between them
+    if (check->dual) state.player2.x = state.player.x;
 
     state.camera_intended_y = check->camera_intended_y;
 
