@@ -29,7 +29,7 @@ WRAPPED  = fopen open stat opendir access remove unlink rename mkdir \
 LDFLAGS  = $(addprefix -Wl$(comma)--wrap=,$(WRAPPED))
 comma    := ,
 
-LIBS     = -lmpg123 -lcjson -lz -lpspgu -lpspaudio -lpspaudiocodec -lpsputility -lpsppower -lpsprtc -lm
+LIBS     = -lme-mist -lme-core-mapper -lmpg123 -lcjson -lz -lpspgu -lpspaudio -lpspaudiocodec -lpsputility -lpsppower -lpsprtc -lm
 
 BUILD_PRX        = 1
 PSP_LARGE_MEMORY = 1

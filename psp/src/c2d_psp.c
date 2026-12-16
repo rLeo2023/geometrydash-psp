@@ -1256,10 +1256,10 @@ bool C2D_DrawImage( C2D_Image img, const C2D_DrawParams *params, const C2D_Image
 	if( comb_dirty )
 		PSP_CombUpdate();
 
-	// Ultra-fast path for axis-aligned textured sprites with uniform plain tint
-	// (the overwhelming majority of GD blocks/deco): skip CalcQuad, 4 SubTexture
-	// calls, SwapUV, and 4x PutVtx/TintColor checks.
-	if( params->angle == 0.0f && comb_b == 0.0f && comb_c == 0.0f &&
+	// Ultra-fast path for textured sprites with uniform plain tint
+	// (axis-aligned AND rotated): skip CalcQuad, 4 SubTexture calls, SwapUV,
+	// and 4x PutVtx/AppendVtx/TintColor checks.
+	if( comb_b == 0.0f && comb_c == 0.0f &&
 		PSP_ModeTextured( ctx->flags ) && ctx->curTex &&
 		tint[0].blend >= 1.0f && tint[1].blend >= 1.0f &&
 		tint[2].blend >= 1.0f && tint[3].blend >= 1.0f &&
@@ -1267,20 +1267,8 @@ bool C2D_DrawImage( C2D_Image img, const C2D_DrawParams *params, const C2D_Image
 	{
 		float w = params->pos.w;
 		float h = params->pos.h;
-		float px = params->pos.x;
-		float py = params->pos.y;
-		float cx = params->center.x;
-		float cy = params->center.y;
-		float lx0 = px - cx;
-		float lx1 = lx0 + fabsf( w );
-		float ly0 = py - cy;
-		float ly1 = ly0 + fabsf( h );
-
-		float x0 = comb_a * lx0 + comb_tx;
-		float x1 = comb_a * lx1 + comb_tx;
-		float y0 = comb_d * ly0 + comb_ty;
-		float y1 = comb_d * ly1 + comb_ty;
-
+		float aw = fabsf( w );
+		float ah = fabsf( h );
 		float tw = (float)ctx->curTex->width;
 		float th = (float)ctx->curTex->height;
 		float u0 = img.subtex->left * tw;
@@ -1294,10 +1282,57 @@ bool C2D_DrawImage( C2D_Image img, const C2D_DrawParams *params, const C2D_Image
 		C2Di_AppendQuad();
 		C2Di_Vertex *v = &ctx->vtxBuf[ctx->vtxBufPos];
 		ctx->vtxBufPos += 4;
-		v[0].texcoord[0] = u0; v[0].texcoord[1] = v0; v[0].color = col; v[0].pos[0] = x0; v[0].pos[1] = y0; v[0].pos[2] = 0.0f;
-		v[1].texcoord[0] = u1; v[1].texcoord[1] = v0; v[1].color = col; v[1].pos[0] = x1; v[1].pos[1] = y0; v[1].pos[2] = 0.0f;
-		v[2].texcoord[0] = u0; v[2].texcoord[1] = v1; v[2].color = col; v[2].pos[0] = x0; v[2].pos[1] = y1; v[2].pos[2] = 0.0f;
-		v[3].texcoord[0] = u1; v[3].texcoord[1] = v1; v[3].color = col; v[3].pos[0] = x1; v[3].pos[1] = y1; v[3].pos[2] = 0.0f;
+
+		if( params->angle == 0.0f )
+		{
+			float lx0 = params->pos.x - params->center.x;
+			float ly0 = params->pos.y - params->center.y;
+			float x0 = comb_a * lx0 + comb_tx;
+			float x1 = comb_a * ( lx0 + aw ) + comb_tx;
+			float y0 = comb_d * ly0 + comb_ty;
+			float y1 = comb_d * ( ly0 + ah ) + comb_ty;
+
+			v[0].texcoord[0] = u0; v[0].texcoord[1] = v0; v[0].color = col; v[0].pos[0] = x0; v[0].pos[1] = y0; v[0].pos[2] = 0.0f;
+			v[1].texcoord[0] = u1; v[1].texcoord[1] = v0; v[1].color = col; v[1].pos[0] = x1; v[1].pos[1] = y0; v[1].pos[2] = 0.0f;
+			v[2].texcoord[0] = u0; v[2].texcoord[1] = v1; v[2].color = col; v[2].pos[0] = x0; v[2].pos[1] = y1; v[2].pos[2] = 0.0f;
+			v[3].texcoord[0] = u1; v[3].texcoord[1] = v1; v[3].color = col; v[3].pos[0] = x1; v[3].pos[1] = y1; v[3].pos[2] = 0.0f;
+		}
+		else
+		{
+			float s, c;
+			psp_sincosf( params->angle, &s, &c );
+			float lx0 = -params->center.x;
+			float ly0 = -params->center.y;
+			float lx1 = lx0 + aw;
+			float ly1 = ly0 + ah;
+			float px = params->pos.x;
+			float py = params->pos.y;
+
+			float x0c = lx0 * c, x0s = lx0 * s;
+			float x1c = lx1 * c, x1s = lx1 * s;
+			float y0c = ly0 * c, y0s = ly0 * s;
+			float y1c = ly1 * c, y1s = ly1 * s;
+
+			v[0].texcoord[0] = u0; v[0].texcoord[1] = v0; v[0].color = col;
+			v[0].pos[0] = comb_a * ( x0c - y0s + px ) + comb_tx;
+			v[0].pos[1] = comb_d * ( y0c + x0s + py ) + comb_ty;
+			v[0].pos[2] = 0.0f;
+
+			v[1].texcoord[0] = u1; v[1].texcoord[1] = v0; v[1].color = col;
+			v[1].pos[0] = comb_a * ( x1c - y0s + px ) + comb_tx;
+			v[1].pos[1] = comb_d * ( y0c + x1s + py ) + comb_ty;
+			v[1].pos[2] = 0.0f;
+
+			v[2].texcoord[0] = u0; v[2].texcoord[1] = v1; v[2].color = col;
+			v[2].pos[0] = comb_a * ( x0c - y1s + px ) + comb_tx;
+			v[2].pos[1] = comb_d * ( y1c + x0s + py ) + comb_ty;
+			v[2].pos[2] = 0.0f;
+
+			v[3].texcoord[0] = u1; v[3].texcoord[1] = v1; v[3].color = col;
+			v[3].pos[0] = comb_a * ( x1c - y1s + px ) + comb_tx;
+			v[3].pos[1] = comb_d * ( y1c + x1s + py ) + comb_ty;
+			v[3].pos[2] = 0.0f;
+		}
 		return true;
 	}
 

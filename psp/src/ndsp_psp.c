@@ -10,10 +10,12 @@ player's "refill now") runs after every mixed block.
 #include <pspkernel.h>
 #include <pspsdk.h>
 #include <pspaudio.h>
+#include <psputils.h>
 #include <string.h>
 
 #include <3ds.h>
 #include "psp_port.h"
+#include "me_mist_psp.h"
 
 #define OUT_RATE    44100
 #define OUT_FRAMES  1024
@@ -40,7 +42,10 @@ static ndspCallback callback;
 static void *callback_data;
 
 static short __attribute__(( aligned( 64 ))) out_buf[2][OUT_FRAMES * 2];
-static int mix_l[OUT_FRAMES], mix_r[OUT_FRAMES];
+static int __attribute__(( aligned( 64 ))) mix_l[OUT_FRAMES];
+static int __attribute__(( aligned( 64 ))) mix_r[OUT_FRAMES];
+static PspMeJob mix_me_job __attribute__(( aligned( 64 )));
+static short * volatile mix_me_out __attribute__(( aligned( 64 )));
 
 /*
 Past about 7/8 of full scale the sum bends towards the limit instead of
@@ -81,6 +86,63 @@ static void MixChannel( Channel *c )
 {
 	u32 step = (u32)( c->rate * ( 65536.0f / OUT_RATE ));
 	int i;
+
+	// Fast integer path for 1:1 44100 Hz (the MP3 music stream): no float resampling!
+	if( step == 65536 && c->frac == 0 )
+	{
+		int gl = (int)( c->gain_l * 32768.0f );
+		int gr = (int)( c->gain_r * 32768.0f );
+		for( i = 0; i < OUT_FRAMES && c->head; )
+		{
+			ndspWaveBuf *b = c->head;
+			const s16 *s = b->data_pcm16;
+			u32 n = b->nsamples;
+			u32 f = c->pos;
+			u32 avail = ( f < n ) ? ( n - f ) : 0;
+			u32 todo = (u32)( OUT_FRAMES - i );
+			if( todo > avail ) todo = avail;
+
+			if( c->channels == 2 )
+			{
+				const s16 *p = s + f * 2;
+				for( u32 k = 0; k < todo; k++ )
+				{
+					mix_l[i + k] += ( (int)p[k * 2] * gl ) >> 15;
+					mix_r[i + k] += ( (int)p[k * 2 + 1] * gr ) >> 15;
+				}
+			}
+			else
+			{
+				const s16 *p = s + f;
+				for( u32 k = 0; k < todo; k++ )
+				{
+					int v = (int)p[k];
+					mix_l[i + k] += ( v * gl ) >> 15;
+					mix_r[i + k] += ( v * gr ) >> 15;
+				}
+			}
+
+			i += (int)todo;
+			c->pos += todo;
+			if( c->pos >= n )
+			{
+				c->pos -= n;
+				if( b->looping ) continue;
+				b->status = NDSP_WBUF_DONE;
+				c->head = b->next;
+				if( !c->head )
+				{
+					c->tail = NULL;
+					c->pos = c->frac = 0;
+				}
+				else
+				{
+					c->head->status = NDSP_WBUF_PLAYING;
+				}
+			}
+		}
+		return;
+	}
 
 	for( i = 0; i < OUT_FRAMES && c->head; i++ )
 	{
@@ -154,6 +216,25 @@ static void MixChannel( Channel *c )
 	}
 }
 
+static void MixAndClipTask( void *arg )
+{
+	short *out = (short *)arg;
+	int i;
+
+	memset( mix_l, 0, sizeof( mix_l ));
+	memset( mix_r, 0, sizeof( mix_r ));
+
+	for( i = 0; i < NDSP_NUM_CHANNELS; i++ )
+		if( !chn[i].paused && chn[i].head )
+			MixChannel( &chn[i] );
+
+	for( i = 0; i < OUT_FRAMES; i++ )
+	{
+		out[i * 2]     = SoftClip( mix_l[i] );
+		out[i * 2 + 1] = SoftClip( mix_r[i] );
+	}
+}
+
 static int MixThread( SceSize args, void *argp )
 {
 	int cur = 0;
@@ -163,22 +244,23 @@ static int MixThread( SceSize args, void *argp )
 	while( running )
 	{
 		short *out = out_buf[cur];
-		int i;
-
-		memset( mix_l, 0, sizeof( mix_l ));
-		memset( mix_r, 0, sizeof( mix_r ));
 
 		Lock();
-		for( i = 0; i < NDSP_NUM_CHANNELS; i++ )
-			if( !chn[i].paused && chn[i].head )
-				MixChannel( &chn[i] );
-		Unlock();
-
-		for( i = 0; i < OUT_FRAMES; i++ )
+		if( psp_me_available() )
 		{
-			out[i * 2]     = SoftClip( mix_l[i] );
-			out[i * 2 + 1] = SoftClip( mix_r[i] );
+			mix_me_job.fn = MixAndClipTask;
+			mix_me_job.arg = out;
+			mix_me_job.done = 0;
+			sceKernelDcacheWritebackAll();
+			psp_me_submit( &mix_me_job );
+			psp_me_wait( &mix_me_job );
+			sceKernelDcacheWritebackInvalidateAll();
 		}
+		else
+		{
+			MixAndClipTask( out );
+		}
+		Unlock();
 
 		sceAudioOutputPannedBlocking( hw_channel, PSP_AUDIO_VOLUME_MAX, PSP_AUDIO_VOLUME_MAX, out );
 		cur ^= 1;

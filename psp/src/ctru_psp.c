@@ -31,6 +31,7 @@ Controls (the 3DS has a touch screen the PSP lacks):
 
 #include <citro2d.h>
 #include "psp_port.h"
+#include "me_mist_psp.h"
 #include "main.h" // game_state
 
 PSP_MODULE_INFO( "gdpsp", PSP_MODULE_USER, 1, 0 );
@@ -296,6 +297,8 @@ Result romfsInit( void )
 		psp_log( "gdpsp: started, built %s, firmware %08X\n",
 			psp_build_id, (unsigned)sceKernelDevkitVersion());
 	}
+	// Initialize Media Engine (MIST) BEFORE any sceUtilityLoadAvModule calls.
+	psp_me_init();
 	PSP_MoveOldSaves(); // before the game reads its saves
 	return 0;
 }

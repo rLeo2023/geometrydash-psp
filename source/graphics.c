@@ -595,7 +595,7 @@ static inline int get_color_channel(int col_type, int obj, const GameObject *gam
                     int def = game_obj->detail_color ? game_obj->detail_color : 1;
                     int base_def = game_obj->base_color;
                     if (obj_has_main(game_obj) ||
-                        ((!objects.col_channel[obj] || objects.col_channel[obj] == base_def) &&
+                        ((!objects.col_channel[obj] || (objects.col_channel[obj] == base_def && obj_id >= 467 && obj_id <= 472)) &&
                          objects.detail_col_channel[obj] != def && objects.detail_col_channel[obj] != base_def))
                         col_channel = objects.detail_col_channel[obj];
 #else
@@ -1162,7 +1162,9 @@ static int chan_of_cached(int *cache, int col_type, int obj_game, const GameObje
     return cache[col_type];
 }
 
-void spawn_object_at(
+static int get_obj_opacity_from_fade(int obj, int opacity);
+
+static void spawn_object_at_fade(
     int obj_game,
     int id,
     float x,
@@ -1170,13 +1172,26 @@ void spawn_object_at(
     float deg,
     unsigned char flip_x,
     unsigned char flip_y,
-    float scale
+    float scale,
+    int pre_fade_val
 ) {
     const GameObject* obj = &game_objects[id];
 
     // one look per object, not one per sprite: same opacity for the parent,
     // its glow and its children, and the channels by type
-    float obj_opacity = (float)get_obj_opacity(obj_game, objects.x[obj_game] - state.camera_x);
+    float obj_opacity;
+    if (pre_fade_val == 255) {
+        obj_opacity = 255.f;
+    } else if (pre_fade_val >= 0) {
+#ifdef __PSP__
+        if (objects.obj_flags && (objects.obj_flags[obj_game] & OBJ_FLAG_DONT_FADE))
+            obj_opacity = 255.f;
+        else
+#endif
+            obj_opacity = (float)get_obj_opacity_from_fade(obj_game, pre_fade_val);
+    } else {
+        obj_opacity = (float)get_obj_opacity(obj_game, objects.x[obj_game] - state.camera_x);
+    }
     if (obj_opacity <= 0.f) {
         objects.opacity[obj_game] = 0.f;
         return;
@@ -1296,8 +1311,13 @@ void spawn_object_at(
             }
             C2D_SpriteSetPos(&vo->spr, p_x, p_y);
         }
-        C2D_SpriteSetScale(&vo->spr, sx * pulse_scale * ex, sy * pulse_scale * ey);
-        C2D_SpriteSetRotation(&vo->spr, rad + erot);
+        float psx = sx * pulse_scale * ex;
+        float psy = sy * pulse_scale * ey;
+        if (psx != 1.f || psy != 1.f)
+            C2D_SpriteSetScale(&vo->spr, psx, psy);
+        float prot = rad + erot;
+        if (prot != 0.f)
+            C2D_SpriteSetRotation(&vo->spr, prot);
 #else
         C2D_SpriteSetScale(&vo->spr, sx * pulse_scale, sy * pulse_scale);
         C2D_SpriteSetRotation(&vo->spr, rad);
@@ -1428,6 +1448,19 @@ void spawn_object_at(
             }
         }
     }
+}
+
+void spawn_object_at(
+    int obj_game,
+    int id,
+    float x,
+    float y,
+    float deg,
+    unsigned char flip_x,
+    unsigned char flip_y,
+    float scale
+) {
+    spawn_object_at_fade(obj_game, id, x, y, deg, flip_x, flip_y, scale, -1);
 }
 
 // the slot the player's marker takes in the draw order (compute_sort_key)
@@ -2213,7 +2246,7 @@ void create_objects() {
                     get_special_fading_vars(obj, fade_val, &calc_x);
                 }
 
-                spawn_object_at(
+                spawn_object_at_fade(
                     obj,
                     id,
                     get_mirror_x(calc_x + fade_x, state.mirror_factor),
@@ -2222,10 +2255,11 @@ void create_objects() {
                     objects.flippedH[obj] ^ mirror_neg,
                     objects.flippedV[obj],
 #ifdef __PSP__
-                    fade_scale * obj_scale
+                    fade_scale * obj_scale,
 #else
-                    fade_scale
+                    fade_scale,
 #endif
+                    fade_val
                 );
 
                 // Only call spawn_object_particles for IDs that actually emit particles

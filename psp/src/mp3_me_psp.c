@@ -24,6 +24,7 @@ PSP-1000 doesn't have to spare. The PCM always comes out stereo 16 bit.
 
 #include "psp_port.h"
 #include "mp3_me_psp.h"
+#include "me_mist_psp.h"
 
 #define MAX_FRAME_BYTES 2048
 #define MAX_FRAME_SAMPLES 1152
@@ -292,7 +293,10 @@ static bool ME_DecodeFrame( void )
 	codec[7] = codec[10] = n;
 	codec[8] = (unsigned long)pcm;
 	codec[9] = samples * 4;
-	if( sceAudiocodecDecode( codec, PSP_CODEC_MP3 ) < 0 )
+	psp_me_lock();
+	int dec_ret = sceAudiocodecDecode( codec, PSP_CODEC_MP3 );
+	psp_me_unlock();
+	if( dec_ret < 0 )
 	{
 		// a bad frame: silence instead of stopping the song
 		memset( pcm, 0, samples * 4 );
