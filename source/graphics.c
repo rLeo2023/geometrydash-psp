@@ -1060,7 +1060,7 @@ static bool set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
 
         // a user coin whose level isn't rated (or whose coins aren't
         // verified) is drawn orange, not white
-        if (level_has_unverified_coins() && objects.id[game_object] == SECRET_COIN) {
+        if (objects.id[game_object] == SECRET_COIN && level_has_unverified_coins()) {
             col.color.r = USER_COIN_UNRATED_R;
             col.color.g = USER_COIN_UNRATED_G;
             col.color.b = USER_COIN_UNRATED_B;
@@ -1103,7 +1103,7 @@ static bool set_sprite_tint(SpriteObject *vo, float obj_opacity, int base_channe
                 col.color = col_apply_hsv(col.color, hsv.h, hsv.s, hsv.v, hsv.sChecked, hsv.vChecked);
             }
         }
-        if (level_has_unverified_coins() && objects.id[game_object] == SECRET_COIN) {
+        if (objects.id[game_object] == SECRET_COIN && level_has_unverified_coins()) {
             col.color.r = USER_COIN_UNRATED_R;
             col.color.g = USER_COIN_UNRATED_G;
             col.color.b = USER_COIN_UNRATED_B;
@@ -2228,7 +2228,23 @@ void create_objects() {
 #endif
                 );
 
-                spawn_object_particles(obj);
+                // Only call spawn_object_particles for IDs that actually emit particles
+                // (avoids ~900+ cross-TU calls/frame for blocks, spikes, and deco).
+                if (id == YELLOW_PAD || id == BLUE_PAD || id == PINK_PAD || id == RED_PAD ||
+                    id == YELLOW_ORB || id == BLUE_ORB || id == PINK_ORB || id == GREEN_ORB ||
+                    id == RED_ORB || id == BLACK_ORB || id == DASH_ORB || id == GRAVITY_DASH_ORB ||
+                    id == TOGGLE_ORB || id == SECRET_COIN ||
+                    id == CUBE_PORTAL || id == SHIP_PORTAL || id == BALL_PORTAL || id == UFO_PORTAL ||
+                    id == WAVE_PORTAL || id == ROBOT_PORTAL ||
+                    id == BLUE_GRAVITY_PORTAL || id == YELLOW_GRAVITY_PORTAL ||
+                    id == ORANGE_MIRROR_PORTAL || id == BLUE_MIRROR_PORTAL ||
+                    id == BIG_PORTAL || id == MINI_PORTAL ||
+                    id == SLOW_SPEED_PORTAL || id == NORMAL_SPEED_PORTAL ||
+                    id == FAST_SPEED_PORTAL || id == FASTER_SPEED_PORTAL || id == FASTEST_SPEED_PORTAL ||
+                    id == DUAL_PORTAL || id == DIVORCE_PORTAL ||
+                    id == BLUE_TP_PORTAL || id == ORANGE_TP_PORTAL) {
+                    spawn_object_particles(obj);
+                }
             }
         }
     }

@@ -145,6 +145,10 @@ float fastest_speed_particles_timer = 0.f;
 
 bool alt_title_screen;
 
+#ifdef __PSP__
+bool is_citra() { return false; }
+void no_dsp_firmware(void) {}
+#else
 // Checks if the game is being emulated by citra/azahar
 bool is_citra() {
     s64 version = 0;
@@ -185,6 +189,7 @@ void no_dsp_firmware(void) {
     romfsExit();
     exit(22);
 }
+#endif
 
 static FILE *log_file = NULL;
 

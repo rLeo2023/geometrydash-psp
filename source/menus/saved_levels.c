@@ -353,9 +353,32 @@ static void load_local_saved_levels(void) {
     for (int fi = skip; fi < nfiles && online_result_count < MAX_ONLINE_RESULTS; fi++) {
         char full[256];
         snprintf(full, sizeof(full), "%s/%s", SAVED_LEVELS_DIR, files[fi].name);
-        size_t sz = 0;
-        char *buf = read_file(full, &sz);
-        if (!buf) continue;
+        // Fast metadata read: only read first 2 KB + last 2 KB of the .gmd instead of
+        // the entire multi-hundred-KB level payload (huge speedup on PSP Memory Stick).
+        FILE *fp = fopen(full, "rb");
+        if (!fp) continue;
+        fseek(fp, 0, SEEK_END);
+        long fsz = ftell(fp);
+        if (fsz <= 0) { fclose(fp); continue; }
+        size_t sz = (size_t)fsz;
+        char *buf;
+        if (sz <= 4096) {
+            buf = malloc(sz + 1);
+            if (!buf) { fclose(fp); continue; }
+            fseek(fp, 0, SEEK_SET);
+            size_t nr = fread(buf, 1, sz, fp);
+            buf[nr] = '\0';
+        } else {
+            buf = malloc(4098);
+            if (!buf) { fclose(fp); continue; }
+            fseek(fp, 0, SEEK_SET);
+            size_t n1 = fread(buf, 1, 2048, fp);
+            buf[n1] = '\n';
+            fseek(fp, -2048, SEEK_END);
+            size_t n2 = fread(buf + n1 + 1, 1, 2048, fp);
+            buf[n1 + 1 + n2] = '\0';
+        }
+        fclose(fp);
 
         OnlineLevelEntry *e = &online_results[online_result_count];
         memset(e, 0, sizeof(*e));

@@ -222,14 +222,13 @@ static void run_rewards_animation(float delta){
         
         coin->base.enabled = true;
 
-        ui_element_set_scale((UIElement *) coin, scale_value * 0.88f);
+        bool use_silver = (state.mappack_level || (state.custom_level && !state.extras_level));
+        ui_element_set_scale((UIElement *) coin, scale_value * (use_silver ? 0.33f : 0.88f));
 
         if (level_has_unverified_coins())
             ui_image_set_tint(coin,
                 C2D_Color32(USER_COIN_UNRATED_R, USER_COIN_UNRATED_G, USER_COIN_UNRATED_B,
                             (u8)(opacity_value * 255.f)));
-        else if (state.mappack_level || (state.custom_level && !state.extras_level))
-            ui_image_set_tint(coin, C2D_Color32(192, 192, 192, (u8)(opacity_value * 255.f)));
         else
             ui_image_set_tint(coin, C2D_Color32f(1, 1, 1, opacity_value));
     } else{
@@ -364,6 +363,15 @@ void level_complete_init() {
     coins_full[0] = (UIImage *) ui_get_element_by_tag(&screen_top, "coin1full");
     coins_full[1] = (UIImage *) ui_get_element_by_tag(&screen_top, "coin2full");
     coins_full[2] = (UIImage *) ui_get_element_by_tag(&screen_top, "coin3full");
+    {
+        bool use_silver = (state.mappack_level || (state.custom_level && !state.extras_level));
+        int coin_idx = use_silver ? 417 : 402;
+        for (int i = 0; i < 3; i++) {
+            if (coins_full[i]) {
+                ui_image_set_image(coins_full[i], coin_idx, 0);
+            }
+        }
+    }
 
     ui_run_func_on_tag(&screen_top, "coinfull", ui_disable_element);
 
@@ -488,12 +496,11 @@ void level_complete_init() {
 
                 if (level_has_unverified_coins())
                     ui_image_set_tint(coin, USER_COIN_UNRATED_TINT);
-                else if (state.mappack_level || (state.custom_level && !state.extras_level))
-                    ui_image_set_tint(coin, C2D_Color32(192, 192, 192, 255));
                 else
                     ui_image_set_tint(coin, C2D_Color32(255, 255, 255, 255));
 
-                ui_element_set_scale((UIElement *) coin, 0.88f);
+                bool use_silver = (state.mappack_level || (state.custom_level && !state.extras_level));
+                ui_element_set_scale((UIElement *) coin, use_silver ? 0.33f : 0.88f);
             }
         }
     }
