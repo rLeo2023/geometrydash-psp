@@ -246,20 +246,7 @@ static int MixThread( SceSize args, void *argp )
 		short *out = out_buf[cur];
 
 		Lock();
-		if( psp_me_available() )
-		{
-			mix_me_job.fn = MixAndClipTask;
-			mix_me_job.arg = out;
-			mix_me_job.done = 0;
-			sceKernelDcacheWritebackAll();
-			psp_me_submit( &mix_me_job );
-			psp_me_wait( &mix_me_job );
-			sceKernelDcacheWritebackInvalidateAll();
-		}
-		else
-		{
-			MixAndClipTask( out );
-		}
+		MixAndClipTask( out );
 		Unlock();
 
 		sceAudioOutputPannedBlocking( hw_channel, PSP_AUDIO_VOLUME_MAX, PSP_AUDIO_VOLUME_MAX, out );
