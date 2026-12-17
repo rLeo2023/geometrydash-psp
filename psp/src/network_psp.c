@@ -584,6 +584,7 @@ int net_download_file_cb(const char *url_in, const char *dest_path, net_progress
     }
     const size_t buf_sz = 16384;
     bool header_done = false;
+    bool http_ok = true;
     int total_written = 0;
     int content_len = 0;
     uint32_t last_cb_us = sceKernelGetSystemTimeLow();
@@ -603,6 +604,14 @@ int net_download_file_cb(const char *url_in, const char *dest_path, net_progress
                 if (buf[i] == '\r' && buf[i+1] == '\n' && buf[i+2] == '\r' && buf[i+3] == '\n') {
                     buf[i] = '\0';
                     psp_log("dl: hdr=%.80s\n", buf);
+                    const char *sp = strchr(buf, ' ');
+                    if (sp) {
+                        int code = atoi(sp + 1);
+                        if (code < 200 || code >= 300) {
+                            http_ok = false;
+                            break;
+                        }
+                    }
                     const char *cl = strstr(buf, "Content-Length:");
                     if (!cl) cl = strstr(buf, "content-length:");
                     if (cl) content_len = atoi(cl + 15);
@@ -615,6 +624,7 @@ int net_download_file_cb(const char *url_in, const char *dest_path, net_progress
                     break;
                 }
             }
+            if (!http_ok) break;
         } else {
             fwrite(buf, 1, (size_t)n, f);
             total_written += n;
@@ -630,12 +640,12 @@ int net_download_file_cb(const char *url_in, const char *dest_path, net_progress
             break;
         }
     }
-    if (cb && total_written > 0) cb(total_written, content_len > 0 ? content_len : total_written, ud);
+    if (cb && http_ok && total_written > 0) cb(total_written, content_len > 0 ? content_len : total_written, ud);
     fclose(f);
     free(dl_fbuf);
     free(buf);
     sceNetInetClose(sock);
-    if (!header_done || (content_len > 0 && total_written < content_len)) {
+    if (!http_ok || !header_done || (content_len > 0 && total_written < content_len)) {
         remove(dest_path);
         return -1;
     }

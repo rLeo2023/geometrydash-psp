@@ -1963,8 +1963,7 @@ void collide_with_obj(Player *player, int obj) {
     float height = objects.height[obj];
 
 #ifdef __PSP__
-    // Object hitbox offset from center (pads sit at the bottom of the tile,
-    // teleport sits 12 to the front), turned and flipped with it.
+    // Object hitbox offset from center (teleport sits 12 to the front), turned and flipped with it.
     if (hitbox->x != 0 || hitbox->y != 0) {
         float hx = hitbox->x * OBJ_SCALE(obj) * (objects.flippedH[obj] ? -1 : 1);
         float hy = hitbox->y * OBJ_SCALE(obj) * (objects.flippedV[obj] ? -1 : 1);
@@ -1973,6 +1972,12 @@ void collide_with_obj(Player *player, int obj) {
         // clockwise, y up
         x += hx * c + hy * s;
         y += -hx * s + hy * c;
+    } else if (obj_id == YELLOW_PAD && objects.flippedV[obj]) {
+        // Vertically-flipped yellow pads hidden just below the floor (e.g. Unity 0.13%)
+        // sit 2 units higher than their unflipped hitbox without altering normal pads.
+        float r = DegToRad(objects.rotation[obj]);
+        x += 2.0f * sinf(r);
+        y += 2.0f * cosf(r);
     }
 #endif
 

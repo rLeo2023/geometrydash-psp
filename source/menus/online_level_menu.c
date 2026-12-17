@@ -252,6 +252,8 @@ static void song_dl_progress(int downloaded, int total, void *ud) {
     C3D_FrameEnd(0);
 }
 
+extern void psp_log(const char *fmt, ...);
+
 static void action_download_song(UIElement *e) {
     if (selected_online_level.song_id <= 0) return;
     if (check_song(selected_online_level.song_id)) return;
@@ -276,20 +278,28 @@ static void action_download_song(UIElement *e) {
             free(raw);
         }
     }
-    if (!url[0]) return;
+    if (!url[0] || !strstr(url, "http")) {
+        psp_log("song: not available id=%d url=%.60s\n", selected_online_level.song_id, url);
+        UILabel *l = (UILabel *) ui_get_element_by_tag(&default_screen, "songsize");
+        if (l) ui_label_set_text(l, "Song not available");
+        return;
+    }
 
     mkdir(USER_SONGS_DIR, 0777);
     char dest[256];
     snprintf(dest, sizeof(dest), "%s/%d.mp3", USER_SONGS_DIR, selected_online_level.song_id);
     song_dl_start_tick = svcGetSystemTick();
     int res = net_download_file_cb(url, dest, song_dl_progress, NULL);
+    psp_log("song: dl id=%d res=%d\n", selected_online_level.song_id, res);
     UIProgressBar *pb = (UIProgressBar *) ui_get_element_by_tag(&default_screen, "songprogress");
     if (pb) pb->base.enabled = false;
+    UILabel *l = (UILabel *) ui_get_element_by_tag(&default_screen, "songsize");
     if (res > 0) {
-        UILabel *l = (UILabel *) ui_get_element_by_tag(&default_screen, "songsize");
         if (l) ui_label_set_text(l, "Downloaded");
         UIElement *btn = ui_get_element_by_tag(&default_screen, "downloadbtn");
         if (btn) btn->enabled = false;
+    } else {
+        if (l) ui_label_set_text(l, "Download failed");
     }
 }
 static void action_level_options(UIElement *e) {
